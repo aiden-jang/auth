@@ -114,7 +114,16 @@ test.describe('changing the password', () => {
     await page.getByLabel('Confirm new password').fill('a different one entirely');
     await page.getByRole('button', { name: 'Update password' }).click();
 
+    const confirmation = page.getByLabel('Confirm new password');
+    await expect(confirmation).toBeFocused();
+    await expect(confirmation).toHaveAttribute('aria-invalid', 'true');
+    await expect(confirmation).toHaveAccessibleDescription(
+      'Enter the same password in both fields.',
+    );
     await expect(page.getByRole('alert')).toBeVisible();
+    await confirmation.fill('some new passphrase');
+    await expect(confirmation).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('alert')).toBeHidden();
   });
 });
 

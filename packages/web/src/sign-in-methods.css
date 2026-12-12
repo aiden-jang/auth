@@ -1,0 +1,367 @@
+.hub-panel:has(> #account-security:not([hidden])) {
+  color: var(--color-ink);
+  min-height: 0;
+  align-self: start;
+  overflow-wrap: anywhere;
+}
+.hub-panel:has(> #account-security:not([hidden])) .hub-intro {
+  margin-bottom: 27px;
+}
+
+.sign-in-method {
+  padding: 23px 0;
+  border-top: 1px solid var(--color-line);
+}
+.sign-in-method:last-child {
+  padding-bottom: 0;
+}
+.method-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 15px;
+}
+.method-mark {
+  width: 44px;
+  height: 44px;
+  color: var(--color-accent);
+  background: #eff4ff;
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+}
+.method-mark:has(.google-mark) {
+  background: var(--color-card);
+  border: 1px solid var(--color-line);
+}
+.method-mark .google-mark {
+  width: 20px;
+  height: 20px;
+}
+.method-label h2 {
+  font-weight: 500;
+  font-size: 17px;
+  letter-spacing: -0.027em;
+  line-height: 1.3;
+}
+.method-label p {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin-top: 4px;
+  color: var(--color-muted);
+}
+.method-label .method-positive,
+.passkey-backed {
+  color: var(--color-pos);
+}
+.method-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.25;
+  min-height: 44px;
+  padding: 9px 17px;
+  border: 1px solid #c7d1e1;
+  font-size: 14px;
+  font-weight: 500;
+  background: var(--color-card);
+  color: #304463;
+}
+.hub-panel .method-action {
+  border-radius: 10px;
+}
+.method-action:disabled:not(.method-busy) {
+  opacity: 0.65;
+}
+.method-action:enabled:hover,
+a.method-action:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.method-action.method-primary:enabled:hover {
+  background: #2148b2;
+  color: var(--color-accent-ink);
+}
+.method-action.passkey-remove:enabled:hover {
+  background: #fff3f2;
+  color: #953e3b;
+}
+.method-head .method-action {
+  min-width: 128px;
+}
+.method-notice .account-icon,
+.passkey-name .account-icon {
+  width: 17px;
+  height: 17px;
+}
+.method-action .account-icon,
+.passkey-backed .account-icon {
+  width: 16px;
+  height: 16px;
+}
+.method-label .account-icon {
+  width: 14px;
+  height: 14px;
+}
+.method-mark .account-icon {
+  width: 21px;
+  height: 21px;
+}
+.method-primary {
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.method-busy {
+  border-color: var(--color-line);
+  color: var(--color-muted);
+  background: #f4f7fb;
+}
+.method-accent {
+  color: var(--color-accent);
+}
+.method-notice,
+.passkey-explain {
+  margin-left: 59px;
+  margin-top: 17px;
+}
+.passkey-explain {
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--color-muted);
+}
+.method-notice {
+  border-radius: 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 9px;
+  padding: 12px 14px;
+  font-size: 13px;
+  line-height: 1.55;
+  text-wrap: pretty;
+}
+.method-notice svg {
+  margin-top: 1.5px;
+}
+.method-notice[data-tone='success'] {
+  color: #206346;
+  background: #edf8f3;
+}
+.method-notice[data-tone='info'] {
+  color: #3b5380;
+  background: #f1f5ff;
+}
+.method-notice[data-tone='error'] {
+  color: #953e3b;
+  background: #fff3f2;
+}
+.passkey-retry {
+  margin: 18px 0 0 59px;
+  background: #fff4f2;
+  border-radius: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 14px;
+  flex-wrap: wrap;
+}
+.passkey-retry .method-notice {
+  margin: 0;
+  padding: 0;
+  background: none;
+}
+.passkey-retry .method-action {
+  border-color: #eed1cf;
+  color: #863e3a;
+  font-size: 13px;
+}
+.passkey-list {
+  margin: 20px 0 0 59px;
+  border: 1px solid #dbe3ef;
+  border-radius: 14px;
+  padding: 0 18px;
+}
+.passkey-list li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 7px 12px;
+  padding: 18px 0;
+}
+.passkey-list li + li {
+  border-top: 1px solid var(--color-line);
+}
+.passkey-name {
+  display: flex;
+  gap: 9px;
+  align-items: center;
+  color: #54698b;
+}
+.passkey-list li h3 {
+  font-size: 15px;
+  font-weight: 500;
+  letter-spacing: -0.015em;
+  line-height: 1.3;
+  color: var(--color-ink);
+}
+.passkey-meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 12px;
+  line-height: 1.5;
+  padding-left: 26px;
+  color: var(--color-muted);
+}
+.passkey-meta span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.passkey-remove {
+  grid-row: 1/3;
+  grid-column: 2;
+  color: var(--color-neg);
+  background: transparent;
+  border: 0;
+  padding: 0 5px;
+  font-size: 13px;
+}
+.passkey-name svg {
+  color: #4c617e;
+}
+@media (max-width: 940px) {
+  .passkey-list li .passkey-meta {
+    flex-direction: column;
+    align-items: start;
+  }
+  .method-head {
+    grid-template-columns: 38px minmax(0, 1fr) auto;
+    gap: 12px;
+  }
+  .method-mark {
+    width: 38px;
+    height: 38px;
+    border-radius: 11px;
+  }
+  .method-notice,
+  .passkey-explain,
+  .passkey-list,
+  .passkey-retry {
+    margin-left: 0;
+  }
+}
+@media (max-width: 700px) {
+  .hub-panel:has(> #account-security:not([hidden])) .hub-intro {
+    margin-bottom: 22px;
+  }
+  .sign-in-method {
+    padding: 18px 0;
+  }
+  .method-label h2 {
+    font-size: 16px;
+  }
+  .method-label p {
+    font-size: 12px;
+    margin-top: 3px;
+  }
+  .method-head {
+    gap: 10px;
+  }
+  .method-head .method-action {
+    min-width: 0;
+    font-size: 13px;
+    padding: 8px 12px;
+    gap: 5px;
+  }
+  .method-head .method-action svg {
+    width: 15px;
+  }
+  .passkey-list {
+    padding: 0 14px;
+    margin-top: 16px;
+  }
+  .passkey-list li {
+    position: relative;
+    display: block;
+    padding: 16px 0;
+  }
+  .passkey-list li h3 {
+    font-size: 14px;
+  }
+  .passkey-name {
+    padding-right: 72px;
+    gap: 7px;
+    min-height: 22px;
+  }
+  .passkey-list li .passkey-meta {
+    padding: 0;
+    gap: 5px;
+    margin-top: 6px;
+  }
+  .passkey-remove {
+    position: absolute;
+    right: -4px;
+    top: 5px;
+    font-size: 12px;
+    padding: 0 4px;
+  }
+  .method-notice,
+  .passkey-explain,
+  .passkey-retry {
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  .method-notice {
+    padding: 11px 12px;
+    gap: 8px;
+  }
+  .passkey-retry {
+    padding: 14px;
+    gap: 12px;
+  }
+  .passkey-retry .method-action {
+    width: 100%;
+  }
+}
+@media (max-width: 370px) {
+  .hub-panel:has(> #account-security:not([hidden])) {
+    padding-inline: 15px;
+  }
+  .method-mark {
+    width: 32px;
+    height: 34px;
+    border-radius: 10px;
+  }
+  .method-mark .account-icon,
+  .method-mark .google-mark {
+    width: 18px;
+    height: 18px;
+  }
+  .method-head {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    gap: 8px;
+  }
+  .method-head .method-action {
+    padding-inline: 10px;
+    font-size: 12px;
+  }
+  .method-head .method-action[aria-label='Change password'] svg {
+    display: none;
+  }
+  .method-label h2 {
+    font-size: 15px;
+  }
+  .method-label p {
+    gap: 3px;
+  }
+  .passkey-name svg {
+    display: none;
+  }
+}

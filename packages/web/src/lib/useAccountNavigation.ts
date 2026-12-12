@@ -20,7 +20,7 @@ const sections = [
     hash: 'account-security',
     label: 'Sign-in',
     title: 'How you sign in',
-    subtitle: 'Manage your password, Google account, and passkeys.',
+    subtitle: 'Manage the ways you sign in across aidenjang apps.',
   },
   {
     id: 'devices',

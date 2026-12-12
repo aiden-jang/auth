@@ -142,8 +142,8 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
     displayName: 'Alex',
     email: 'alex@example.test',
     emailVerified: true,
-    hasPassword: false,
-    hasGoogle: true,
+    hasPassword: true,
+    hasGoogle: false,
   };
   await page.route('**/auth/me', (route) => route.fulfill({ json: { user, sudoUntil: null } }));
   await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: [] } }));
@@ -151,14 +151,18 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
   const navigation = page.getByRole('navigation', { name: 'Account sections' });
   await page.goto('/account?error=google_failed&reason=google_already_linked');
   await expect(
-    page.getByText('That Google account is already linked to a different account.', {
-      exact: true,
-    }),
+    page.getByText(
+      'This Google account is linked to another account. Choose Connect to try a different one.',
+      {
+        exact: true,
+      },
+    ),
   ).toBeVisible();
   await expect(navigation.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
   );
+  await expect(page.getByRole('link', { name: 'Connect', exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/error=|reason=/);
   await page.reload();
   await expect(navigation.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute(
@@ -167,6 +171,8 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
   );
   await page.goto('/account#security');
   await expect(page.getByRole('heading', { name: 'How you sign in', level: 1 })).toBeVisible();
+  user.hasPassword = false;
+  user.hasGoogle = true;
   await page.goto('/account?delete=confirm#delete-account');
   await expect(page.getByLabel('Type your email to confirm')).toBeFocused();
   await expect(navigation.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(

@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import type { ReturnApp } from '../lib/returnTo';
 import { themeFor, themeStyle } from '../lib/theme';
 import { OutcomeArt, type Outcome } from './OutcomeArt';
-import { AccountArt } from './AccountArt';
+import { MailArt } from './MailArt';
 import { AppMark } from './AppMark';
 import { MadeBy, Wordmark } from './AccountBrand';
 
@@ -55,7 +55,7 @@ export function AuthCard({
                 <span translate="no">{returnApp.name}</span>
               </div>
             )}
-            {outcome ? <OutcomeArt kind={outcome} /> : artwork && <AccountArt kind={artwork} />}
+            {outcome ? <OutcomeArt kind={outcome} /> : artwork && <MailArt />}
             <h1 tabIndex={-1} className="auth-title">
               {title}
             </h1>

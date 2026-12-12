@@ -3,7 +3,8 @@ import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { authApi, type Passkey } from '../lib/api';
 import { addPasskey, passkeysSupported } from '../lib/passkeys';
 import { Skeleton } from './Skeleton';
-import { AccountArt } from './AccountArt';
+import { exactTime } from '../lib/exactTime';
+import { SignInMethod, MethodNotice } from './SignInMethod';
 import { AccountIcon } from './AccountIcon';
 
 /* Removal goes through the account page's step-up prompt, so this only has to not swallow a refusal. */
@@ -16,8 +17,8 @@ export function PasskeyList({
 }): ReactNode {
   const [passkeys, setPasskeys] = useState<Passkey[] | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const [message, setMessage] = useState<string | null>(null);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [message, setMessage] = useState<{ tone: 'success' | 'error'; text: string } | null>(null);
+  const [loadError, setLoadError] = useState(false);
   const [loading, setLoading] = useState(true);
   const mounted = useRef(false);
   const latestLoad = useRef(0);
@@ -25,13 +26,12 @@ export function PasskeyList({
   const load = useCallback(async () => {
     const id = ++latestLoad.current;
     setLoading(true);
-    setLoadError(null);
+    setLoadError(false);
     try {
       const result = await authApi.listPasskeys();
       if (mounted.current && id === latestLoad.current) setPasskeys(result.passkeys);
     } catch {
-      if (mounted.current && id === latestLoad.current)
-        setLoadError('Couldn’t load your passkeys. Try again.');
+      if (mounted.current && id === latestLoad.current) setLoadError(true);
     } finally {
       if (mounted.current && id === latestLoad.current) setLoading(false);
     }
@@ -54,13 +54,17 @@ export function PasskeyList({
     setBusy('add');
     setMessage(null);
     const outcome = await addPasskey();
+    if (!mounted.current) return;
     setBusy(null);
     if (outcome.kind === 'cancelled') return; // backing out is not a failure
     if (outcome.kind === 'error') {
-      setMessage(outcome.message);
+      setMessage({ tone: 'error', text: outcome.message });
       return;
     }
-    setMessage(`Added ${outcome.value.label}.`);
+    setMessage({
+      tone: 'success',
+      text: `${outcome.value.label} added. You can now use it to sign in.`,
+    });
     await load();
   }
 
@@ -73,108 +77,110 @@ export function PasskeyList({
         'remove a passkey',
         async () => {
           await authApi.deletePasskey(passkey.id);
+          if (!mounted.current) return;
+          setPasskeys((keys) => keys?.filter((key) => key.id !== passkey.id) ?? null);
           await load();
         },
         trigger,
+        '/account#account-security',
       );
     } catch (err) {
-      setMessage(err instanceof Error ? err.message : 'Could not remove that one.');
+      setMessage({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not remove that passkey.',
+      });
     } finally {
       setBusy(null);
     }
   }
 
+  const waiting = busy === 'add';
+  const status =
+    !passkeys || loadError ? null : passkeys.length ? `${passkeys.length} saved` : 'None added';
   return (
-    <section aria-labelledby="passkeys-heading" className="hub-setting hub-passkeys">
-      <div>
-        <AccountArt kind="device" />
-        <h3 id="passkeys-heading" className="hub-setting-title">
-          Passkeys
-        </h3>
-        <p className="hub-setting-description">
-          Your face, fingerprint or screen lock, instead of a password. Nothing we store can be used
-          to sign in as you.
-        </p>
-      </div>
-
-      {passkeys === null && loading ? (
+    <SignInMethod
+      name="Passkeys"
+      mark={<AccountIcon kind="passkey" />}
+      status={status}
+      action={
+        <button
+          type="button"
+          onClick={() => void add()}
+          disabled={busy !== null}
+          className={waiting ? 'method-action method-busy' : 'method-action method-primary'}
+        >
+          <AccountIcon kind={waiting ? 'hourglass' : 'plus'} />
+          {waiting ? 'Waiting…' : 'Add passkey'}
+        </button>
+      }
+    >
+      {waiting && (
+        <MethodNotice tone="info">
+          Follow the prompt on your device to finish adding your passkey.
+        </MethodNotice>
+      )}
+      {message && <MethodNotice tone={message.tone}>{message.text}</MethodNotice>}
+      {loadError && (
+        <div className="passkey-retry">
+          <MethodNotice tone="error">Couldn’t load your passkeys.</MethodNotice>
+          <button
+            type="button"
+            className="method-action"
+            disabled={busy !== null}
+            onClick={() => void load()}
+          >
+            <AccountIcon kind="refresh" /> Try again
+          </button>
+        </div>
+      )}
+      {passkeys === null && loading && (
         <div className="mt-4 space-y-2" role="status" aria-label="Loading passkeys">
           <Skeleton className="h-12 w-full" />
           <Skeleton className="h-12 w-full" />
         </div>
-      ) : passkeys?.length === 0 ? (
-        <p className="mt-4 text-sm text-muted">No passkeys yet.</p>
-      ) : (
-        <ul className="mt-4 space-y-2">
-          {passkeys?.map((passkey) => (
-            <li
-              key={passkey.id}
-              className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 rounded-xl border border-line bg-field px-4 py-3"
-            >
-              <div className="min-w-0 flex-1 basis-40 [overflow-wrap:anywhere]">
-                <p className="font-medium">{passkey.label}</p>
-                <p className="mt-1 text-xs text-muted">
-                  {passkey.lastUsedAt ? (
+      )}
+      {passkeys?.length === 0 && !loading && !loadError && !waiting && (
+        <p className="passkey-explain">Sign in with your face, fingerprint or device PIN.</p>
+      )}
+      {passkeys && passkeys.length > 0 && (
+        <ul className="passkey-list">
+          {passkeys.map((key) => (
+            <li key={key.id}>
+              <div className="passkey-name">
+                <AccountIcon kind="credential" />
+                <h3 id={`passkey-${key.id}`}>{key.label}</h3>
+              </div>
+              <div className="passkey-meta">
+                <p>
+                  {key.lastUsedAt ? (
                     <>
-                      Last used:{' '}
-                      <time dateTime={passkey.lastUsedAt}>
-                        {new Date(passkey.lastUsedAt).toLocaleString(undefined, {
-                          dateStyle: 'medium',
-                          timeStyle: 'short',
-                        })}
-                      </time>
+                      Last used <time dateTime={key.lastUsedAt}>{exactTime(key.lastUsedAt)}</time>
                     </>
                   ) : (
                     'Not used yet'
                   )}
                 </p>
-                <p className="text-xs text-muted">
-                  {passkey.backedUp ? <span className="text-pos">Backed up</span> : 'Not backed up'}
-                </p>
+                {key.backedUp ? (
+                  <span className="passkey-backed">
+                    <AccountIcon kind="sync" /> Backed up
+                  </span>
+                ) : (
+                  <span>Not backed up</span>
+                )}
               </div>
               <button
                 type="button"
-                onClick={(event) => void remove(passkey, event.currentTarget)}
+                onClick={(event) => void remove(key, event.currentTarget)}
                 disabled={busy !== null}
-                className="shrink-0 rounded-lg border border-line px-3 py-1.5 text-sm text-muted transition hover:border-neg/40 hover:text-neg disabled:opacity-50"
+                aria-describedby={`passkey-${key.id}`}
+                className="method-action passkey-remove"
               >
-                {busy === passkey.id ? 'Removing...' : 'Remove'}
+                {busy === key.id ? 'Removing…' : 'Remove'}
               </button>
             </li>
           ))}
         </ul>
       )}
-
-      <button
-        type="button"
-        onClick={() => void add()}
-        disabled={busy !== null}
-        className="hub-passkey-add btn-primary disabled:opacity-60"
-      >
-        <AccountIcon kind="plus" />
-        {busy === 'add' ? 'Waiting for your device…' : 'Add a passkey'}
-      </button>
-
-      {loadError && (
-        <div className="mt-3">
-          <p role="alert" className="text-sm text-neg">
-            {loadError}
-          </p>
-          <button
-            type="button"
-            disabled={loading}
-            onClick={() => void load()}
-            className="mt-2 min-h-11 text-sm font-medium text-accent"
-          >
-            {loading ? 'Loading…' : 'Try again'}
-          </button>
-        </div>
-      )}
-      {message && (
-        <p role="status" className="mt-3 text-sm text-muted">
-          {message}
-        </p>
-      )}
-    </section>
+    </SignInMethod>
   );
 }

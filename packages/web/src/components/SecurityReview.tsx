@@ -1,83 +1,123 @@
 import type { ReactNode } from 'react';
+import { AccountIcon } from './AccountIcon';
+
+function ReviewShield({ secured, failed }: { secured: boolean; failed: boolean }): ReactNode {
+  return (
+    <svg
+      className="review-shield"
+      viewBox="0 0 68 72"
+      fill="none"
+      aria-hidden="true"
+      stroke="currentColor"
+      strokeLinejoin="round"
+      strokeLinecap="round"
+      strokeWidth="2.2"
+    >
+      <path
+        d="M34 5c7.7 5.3 15.7 8.2 25 10.3V31c0 15-9.3 26.9-25 35C18.3 57.9 9 46 9 31V15.3C18.3 13.2 26.3 10.3 34 5Z"
+        fill="#e0ebff"
+      />
+      <path
+        d="M34 12c6.5 4 12.1 6 19 8v11c0 12.4-7.5 22.2-19 28.3C22.5 53.2 15 43.4 15 31V20c6.9-2 12.5-4 19-8Z"
+        stroke="#9ab8f2"
+        strokeWidth="1.5"
+        fill="#fff"
+      />
+      {secured ? (
+        <path d="m24.5 34.5 6.6 6.6 13-14.4" strokeWidth="3.2" />
+      ) : failed ? (
+        <>
+          <path d="M34 23v13" strokeWidth="3" />
+          <circle cx="34" cy="43" r="2" fill="currentColor" stroke="none" />
+        </>
+      ) : (
+        <>
+          <path d="M28 31v-4a6 6 0 0 1 12 0v4" />
+          <rect x="24" y="31" width="20" height="15" rx="3.5" fill="#d9e7ff" />
+          <path d="M34 37v3" />
+        </>
+      )}
+    </svg>
+  );
+}
 
 export function SecurityReview({
   status,
   hasPassword,
+  hasGoogle,
   busy,
   onDismiss,
   onSecure,
 }: {
   status: 'securing' | 'secured' | 'failed' | null;
   hasPassword: boolean;
+  hasGoogle: boolean;
   busy: boolean;
   onDismiss: () => void;
   onSecure: () => Promise<void>;
 }): ReactNode {
+  const secured = status === 'secured';
+  const failed = status === 'failed';
+  const title = secured
+    ? 'Other devices signed out'
+    : failed
+      ? 'We couldn’t sign out other devices'
+      : 'Was that sign-in yours?';
+  const followUp = hasPassword
+    ? 'Change your password below to finish.'
+    : hasGoogle
+      ? 'You can keep using Google to sign in.'
+      : '';
   return (
     <section
       aria-labelledby="sign-in-review-heading"
-      className="mb-6 rounded-2xl border border-accent/30 bg-accent/10 p-4"
+      className={`security-review ${secured ? 'review-complete' : failed ? 'review-failed' : ''}`}
     >
-      {status === 'secured' ? (
-        <div className="flex items-start gap-3">
-          <span
-            aria-hidden
-            className="grid h-8 w-8 shrink-0 place-items-center rounded-full bg-pos/15 font-bold text-pos"
-          >
-            ✓
-          </span>
-          <div className="min-w-0 flex-1">
-            <h2 id="sign-in-review-heading" className="text-sm font-semibold text-ink">
-              Other devices are signed out
-            </h2>
-            <p className="mt-1 text-xs leading-relaxed text-muted">
-              {hasPassword
-                ? 'Finish by changing your password below. This device will stay signed in.'
-                : 'This device stayed signed in. Your Google account remains your sign-in method.'}
-            </p>
-            {!hasPassword && (
-              <button
-                type="button"
-                onClick={onDismiss}
-                className="mt-2 text-xs font-semibold text-accent hover:underline"
-              >
-                Done
-              </button>
-            )}
+      <ReviewShield secured={secured} failed={failed} />
+      <div className="review-message" role={failed ? 'alert' : secured ? 'status' : undefined}>
+        <h2 id="sign-in-review-heading" className="review-title">
+          {title}
+        </h2>
+        <p className="review-copy">
+          {secured
+            ? `You’re still signed in here. ${followUp}`
+            : failed
+              ? 'Check your connection and try again. This will sign out every device except this one.'
+              : 'If the device or location in your email looks unfamiliar, sign out all other devices. This one will stay signed in.'}
+        </p>
+      </div>
+      {secured ? (
+        !hasPassword && (
+          <div className="review-actions">
+            <button className="review-main" type="button" onClick={onDismiss}>
+              Done
+            </button>
           </div>
-        </div>
+        )
       ) : (
-        <>
-          <h2 id="sign-in-review-heading" className="text-base font-semibold text-ink">
-            Was that sign-in you?
-          </h2>
-          <p className="mt-1 text-sm leading-relaxed text-muted">
-            If the device or location in the email looked wrong, lock every other session out now.
-          </p>
-          <div className="mt-3 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={() => void onSecure()}
-              disabled={busy}
-              className="btn-primary rounded-full px-4 py-2 text-sm font-semibold disabled:opacity-60"
-            >
-              {status === 'securing' ? 'Securing account…' : 'That was not me'}
-            </button>
-            <button
-              type="button"
-              onClick={onDismiss}
-              disabled={status === 'securing'}
-              className="rounded-full border border-line px-4 py-2 text-sm font-medium text-muted transition hover:text-ink disabled:opacity-60"
-            >
-              Yes, it was me
-            </button>
-          </div>
-          {status === 'failed' && (
-            <p role="alert" className="mt-3 text-sm font-medium text-neg">
-              Couldn’t sign out the other devices. Try again here.
-            </p>
-          )}
-        </>
+        <div className="review-actions">
+          <button
+            className="review-main"
+            type="button"
+            onClick={() => void onSecure()}
+            disabled={busy}
+          >
+            {failed && <AccountIcon kind="refresh" />}
+            {status === 'securing'
+              ? 'Signing out…'
+              : failed
+                ? 'Try again'
+                : 'Sign out other devices'}
+          </button>
+          <button
+            className="review-confirm"
+            type="button"
+            onClick={onDismiss}
+            disabled={status === 'securing'}
+          >
+            That was me
+          </button>
+        </div>
       )}
     </section>
   );

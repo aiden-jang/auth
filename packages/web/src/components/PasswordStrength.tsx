@@ -23,16 +23,21 @@ function evaluatePassword(pw: string): { score: number; rules: PasswordRule[] } 
 
 const LABELS = ['Weak', 'Weak', 'Fair', 'Good', 'Strong'];
 
-/** Segmented strength bar + requirement checklist. Renders nothing for an empty field. */
-export function PasswordStrength({ value }: { value: string }): ReactNode {
+export function PasswordStrength({
+  value,
+  compact = false,
+}: {
+  value: string;
+  compact?: boolean;
+}): ReactNode {
   if (!value) return null;
   const { score, rules } = evaluatePassword(value);
   const color =
     score <= 1 ? 'var(--color-neg)' : score === 4 ? 'var(--color-pos)' : 'var(--color-accent)';
 
   return (
-    <div className="mt-2" aria-live="polite">
-      <div className="flex gap-1.5" aria-hidden>
+    <div className={compact ? 'mt-2 flex items-center gap-2.5' : 'mt-2'} aria-live="polite">
+      <div className={compact ? 'flex flex-1 gap-1' : 'flex gap-1.5'} aria-hidden>
         {[0, 1, 2, 3].map((i) => (
           <span
             key={i}
@@ -41,16 +46,21 @@ export function PasswordStrength({ value }: { value: string }): ReactNode {
           />
         ))}
       </div>
-      <p className="mt-1.5 text-xs font-medium" style={{ color }}>
+      <p
+        className={compact ? 'text-xs font-medium' : 'mt-1.5 text-xs font-medium'}
+        style={{ color }}
+      >
         {LABELS[score]}
       </p>
-      <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
-        {rules.map((r) => (
-          <li key={r.label} className={r.ok ? 'text-pos' : 'text-muted'}>
-            {r.ok ? '✓' : '○'} {r.label}
-          </li>
-        ))}
-      </ul>
+      {!compact && (
+        <ul className="mt-1 flex flex-wrap gap-x-3 gap-y-0.5 text-xs">
+          {rules.map((r) => (
+            <li key={r.label} className={r.ok ? 'text-pos' : 'text-muted'}>
+              {r.ok ? '✓' : '○'} {r.label}
+            </li>
+          ))}
+        </ul>
+      )}
     </div>
   );
 }

@@ -265,57 +265,6 @@
 .hub-panel button {
   border-radius: 8px;
 }
-.hub-setting {
-  padding-block: 24px;
-  border-bottom: 1px solid var(--color-line);
-}
-.hub-setting:first-of-type {
-  padding-top: 4px;
-}
-.hub-setting:last-child {
-  border-bottom: 0;
-  padding-bottom: 0;
-}
-.hub-setting > form {
-  max-width: 440px;
-}
-.hub-passkeys {
-  display: flow-root;
-}
-.hub-setting-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  flex-wrap: wrap;
-}
-.hub-setting-row > div:first-child {
-  min-width: 0;
-  flex: 1 1 160px;
-}
-.hub-setting-row > button {
-  flex-shrink: 0;
-}
-.hub-setting-title {
-  font-size: 15px;
-  font-weight: 500;
-  line-height: 1.4;
-}
-.hub-setting-description {
-  max-width: 54ch;
-  margin-top: 4px;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.6;
-}
-.hub-passkey-add {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  margin-top: 18px;
-  padding: 10px 15px;
-  font-weight: 500;
-}
 .hub-section-top {
   display: flex;
   align-items: center;
@@ -367,10 +316,6 @@
 .hub-footer .hub-pages a {
   padding-inline: 8px;
   font-size: 12px;
-}
-.step-up-panel {
-  border-radius: 22px;
-  box-shadow: 0 18px 54px rgba(37, 51, 73, 0.16);
 }
 @media (min-width: 701px) and (max-width: 1000px) {
   .hub-width {
@@ -493,19 +438,6 @@
   .hub-profile-value {
     gap: 8px;
     font-size: 13px;
-  }
-  .hub-setting {
-    padding-block: 22px;
-  }
-  .hub-setting-row {
-    gap: 16px;
-    align-items: start;
-  }
-  .hub-setting-row > div:first-child {
-    flex-basis: 150px;
-  }
-  .hub-setting-description {
-    font-size: 12px;
   }
   .hub-section-top {
     gap: 8px;

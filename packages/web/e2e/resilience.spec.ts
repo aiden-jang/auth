@@ -154,7 +154,7 @@ test('a failed passkey list is an error with a retry, never an empty account', a
   await page.goto('/account#account-security');
   const section = page.getByRole('region', { name: 'Passkeys', exact: true });
   await expect(section.getByRole('alert')).toBeVisible();
-  await expect(section.getByText('No passkeys yet.', { exact: true })).toBeHidden();
+  await expect(section.getByText('None added', { exact: true })).toBeHidden();
   unavailable = false;
   await section.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(section.getByText('Personal laptop')).toBeVisible();
@@ -181,11 +181,12 @@ test('cancelling reauthentication keeps the password draft without claiming succ
     route.fulfill({ status: 403, json: { error: 'REAUTH_REQUIRED', canUsePassword: false } }),
   );
   await page.goto('/account#account-security');
-  await page.getByRole('button', { name: 'Set a password', exact: true }).click();
+  await page.getByRole('button', { name: 'Set password', exact: true }).click();
   await page.getByLabel('New password', { exact: true }).fill('a fresh secure passphrase');
   await page.getByLabel('Confirm new password').fill('a fresh secure passphrase');
   await page.getByRole('button', { name: 'Set password', exact: true }).click();
   const prompt = page.getByRole('dialog');
+  await expect(prompt.getByRole('link', { name: 'Sign in with Google' })).toBeFocused();
   await expect(prompt.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
     'href',
     '/auth/google?return_to=%2Faccount%3Fpassword%3Dchange',
@@ -229,7 +230,7 @@ test('reauthentication keeps keyboard focus inside and restores it on cancellati
   const dialog = page.getByRole('dialog');
   await expect(dialog).toBeVisible();
   await page.getByLabel('Your password', { exact: true }).fill('a valid passphrase');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).focus();
+  await page.getByRole('button', { name: 'Remove passkey', exact: true }).focus();
   await page.keyboard.press('Tab');
   await expect(page.getByLabel('Your password', { exact: true })).toBeFocused();
   await page.keyboard.press('Escape');
@@ -409,7 +410,7 @@ test('a post-confirmation action failure returns to the original error handler',
   await page.goto('/account#account-security');
   await page.getByRole('button', { name: 'Remove', exact: true }).click();
   await page.getByLabel('Your password', { exact: true }).fill('a valid passphrase');
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
+  await page.getByRole('button', { name: 'Remove passkey', exact: true }).click();
   await expect(page.getByRole('dialog')).toBeHidden();
   await expect(page.getByText('Could not remove this passkey. Try again.')).toBeVisible();
   await expect(page.getByText('Personal laptop')).toBeVisible();
@@ -439,11 +440,14 @@ test('passkey details stay readable with long names and forced colors', async ({
   const section = page.getByRole('region', { name: 'Passkeys', exact: true });
   const name = section.getByText(label, { exact: true });
   await expect(name).toBeVisible();
-  const exact = await page.evaluate(
-    (iso) => new Date(iso).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }),
-    lastUsedAt,
-  );
-  await expect(section.getByText(`Last used: ${exact}`, { exact: true })).toBeVisible();
+  const exact = await page.evaluate((iso) => {
+    const date = new Date(iso);
+    return [
+      date.toLocaleDateString(undefined, { dateStyle: 'medium' }),
+      date.toLocaleTimeString(undefined, { timeStyle: 'short' }),
+    ].join(' · ');
+  }, lastUsedAt);
+  await expect(section.getByText(`Last used ${exact}`, { exact: true })).toBeVisible();
   await expect(section.locator('time')).toHaveCount(1);
   await expect(section.locator('time')).toHaveAttribute('datetime', lastUsedAt);
   await expect(section.getByText('Backed up', { exact: true })).toBeVisible();
@@ -456,7 +460,7 @@ test('passkey details stay readable with long names and forced colors', async ({
     );
     for (const forcedColors of ['none', 'active'] as const) {
       await page.emulateMedia({ forcedColors });
-      await section.getByRole('button', { name: 'Add a passkey', exact: true }).focus();
+      await section.getByRole('button', { name: 'Add passkey', exact: true }).focus();
       await page.screenshot({
         path: test.info().outputPath(`details2-passkeys-${width}-${forcedColors}.png`),
         animations: 'disabled',
@@ -586,13 +590,18 @@ test('security review shows a failed sign-out beside its retry action', async ({
       : route.fulfill({ json: { ok: true } }),
   );
   await page.goto('/account?security=review');
-  const review = page.getByRole('region', { name: 'Was that sign-in you?' });
-  const retry = review.getByRole('button', { name: 'That was not me' });
-  await retry.click();
-  await expect(review.getByRole('alert')).toContainText('Couldn’t sign out the other devices.');
-  await retry.click();
-  await expect(page.getByRole('heading', { name: 'Other devices are signed out' })).toBeVisible();
+  const review = page.getByRole('region', { name: 'Was that sign-in yours?' });
+  await review.getByRole('button', { name: 'Sign out other devices' }).click();
+  const failure = page.getByRole('region', { name: 'We couldn’t sign out other devices' });
+  await expect(failure.getByRole('alert')).toContainText('every device except this one');
+  await failure.getByRole('button', { name: 'Try again' }).click();
+  const result = page.getByRole('region', { name: 'Other devices signed out' });
+  await expect(result.getByRole('status')).toContainText('keep using Google');
   await expect(page.getByRole('alert')).toHaveCount(0);
+  await result.getByRole('button', { name: 'Done' }).click();
+  await expect(result).toBeHidden();
+  await expect(page).not.toHaveURL(/security=review/);
+  expect(attempts).toBe(2);
 });
 
 test('sign-out in another tab clears the account view without a reload', async ({
@@ -717,4 +726,84 @@ test('leaving passkey sign-in cancels its pending navigation', async ({ page }) 
   } finally {
     finish();
   }
+});
+
+test('a sign-in alert from Devices opens password change and refreshes the replacement session', async ({
+  page,
+}) => {
+  await account(page);
+  const now = new Date().toISOString();
+  const current = {
+    id: 'current',
+    current: true,
+    device: 'Personal laptop',
+    location: null,
+    createdAt: now,
+    lastSeenAt: now,
+    expiresAt: '2099-01-01T00:00:00Z',
+  };
+  let devices = [current, { ...current, id: 'other', current: false, device: 'Office phone' }];
+  await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: devices } }));
+  await page.route('**/auth/sessions/revoke-others', (route) => {
+    devices = [current];
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.route('**/auth/change-password', (route) => {
+    devices = [{ ...current, id: 'replacement', device: 'New session' }];
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/account?security=review#active-sessions');
+  await expect(page.getByText('Office phone')).toBeVisible();
+  await page.getByRole('button', { name: 'Sign out other devices' }).click();
+  await expect(page.getByRole('heading', { name: 'Other devices signed out' })).toBeVisible();
+  await expect(page.getByLabel('Current password')).toBeFocused();
+  await page.getByLabel('Current password').fill('current test phrase');
+  await page.getByLabel('New password', { exact: true }).fill('new test phrase');
+  await page.getByLabel('Confirm new password').fill('new test phrase');
+  await page.getByRole('button', { name: 'Update password' }).click();
+  await expect(page.getByText('Password changed. Other devices were signed out.')).toBeVisible();
+  await expect(page).not.toHaveURL(/security=review/);
+  await page.getByRole('link', { name: 'Devices', exact: true }).click();
+  await expect(page.getByText('New session')).toBeVisible();
+  await expect(page.getByText('Office phone')).toBeHidden();
+});
+
+test('Google disconnect names the action, supports cancel and requires confirmation before retrying', async ({
+  page,
+}) => {
+  await account(page);
+  let confirmed = false;
+  let attempts = 0;
+  await page.route('**/auth/disconnect-google', (route) => {
+    attempts++;
+    return route.fulfill(
+      confirmed
+        ? { json: { ok: true } }
+        : { status: 403, json: { error: 'REAUTH_REQUIRED', canUsePassword: true } },
+    );
+  });
+  await page.route('**/auth/reauth', (route) => {
+    confirmed = true;
+    return route.fulfill({ json: { ok: true, sudoUntil: null } });
+  });
+  await page.goto('/account#account-security');
+  const disconnect = page.getByRole('button', { name: 'Disconnect', exact: true });
+  await disconnect.click();
+  const prompt = page.getByRole('dialog', { name: 'Disconnect Google?' });
+  const approve = prompt.getByRole('button', { name: 'Disconnect Google' });
+  await expect(approve).toBeDisabled();
+  await prompt.getByRole('button', { name: 'Not now' }).click();
+  await expect(disconnect).toBeFocused();
+  expect(attempts).toBe(1);
+  await disconnect.click();
+  await prompt.getByLabel('Your password').fill('test passphrase');
+  await approve.click();
+  await expect(
+    page.getByText('Google disconnected. You can still sign in with your email and password.'),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Connect', exact: true })).toHaveAttribute(
+    'href',
+    '/auth/google?link=1&return_to=%2Faccount%23account-security',
+  );
+  expect(attempts).toBe(3);
 });

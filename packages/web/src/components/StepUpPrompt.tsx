@@ -9,22 +9,48 @@ import {
   reauthCanUsePassword,
   type AuthUser,
 } from '../lib/api';
-import { PasswordInput } from './PasswordInput';
 import { reassurance } from '../lib/reassurance';
+import { AccountIcon } from './AccountIcon';
+import { GoogleMark } from './GoogleMark';
+import { PasswordInput } from './PasswordInput';
+import { IdentityArt } from './IdentityArt';
+import '../identity.css';
 
-/*
- * Reactive, not pre-emptive: ask, get refused, ask the human, retry. The server owns the freshness
- * rule, so the UI keeps no copy of the window to fall out of sync -- and the common path, changing
- * something right after signing in, never sees this at all.
- */
+const actions = {
+  'unlink Google': {
+    name: 'disconnect Google',
+    button: 'Disconnect Google',
+    retry: 'select Disconnect again',
+    description: 'After you disconnect, you can still sign in with your email and password.',
+  },
+  'remove a passkey': {
+    name: 'remove this passkey',
+    button: 'Remove passkey',
+    retry: 'select Remove again',
+    description: 'You won’t be able to use this passkey to sign in to your account.',
+  },
+  'add a password': {
+    name: 'set a password',
+    button: 'Set password',
+    retry: 'set your password',
+    description: 'Confirm your identity to add email and password sign-in.',
+  },
+  'delete your account': {
+    name: 'delete your account',
+    button: 'Delete my account',
+    retry: 'confirm deletion',
+    description: 'This will permanently delete your account and sign you out of every app.',
+  },
+};
+
+type Action = keyof typeof actions;
 
 interface Pending {
   resolve: (confirmed: boolean) => void;
   trigger: HTMLElement | null;
   canUsePassword: boolean;
   returnTo: string | undefined;
-  /** What the person was trying to do, so the prompt can say why it is asking. */
-  label: string;
+  label: Action;
 }
 
 export interface StepUp {
@@ -33,7 +59,7 @@ export interface StepUp {
    * Any other failure is rethrown so the caller's own error handling still owns it.
    */
   guard: (
-    label: string,
+    label: Action,
     run: () => Promise<void>,
     trigger?: HTMLElement | null,
     returnTo?: string,
@@ -41,6 +67,7 @@ export interface StepUp {
   prompt: ReactNode;
 }
 
+// Ask for confirmation only when the server refuses the action. It owns the freshness window.
 export function useStepUp(user: AuthUser | null, returnTo: string): StepUp {
   const [pending, setPending] = useState<Pending | null>(null);
 
@@ -64,7 +91,7 @@ export function useStepUp(user: AuthUser | null, returnTo: string): StepUp {
 
   const guard = useCallback(
     async (
-      label: string,
+      label: Action,
       run: () => Promise<void>,
       opener?: HTMLElement | null,
       actionReturnTo?: string,
@@ -168,7 +195,7 @@ function StepUpDialog({
       }
     };
     document.addEventListener('keydown', onKey);
-    panel.current?.querySelector<HTMLElement>('input, button')?.focus();
+    panel.current?.querySelector<HTMLElement>('input, button, a[href]')?.focus();
     return () => {
       document.removeEventListener('keydown', onKey);
       if (root) root.inert = wasInert;
@@ -178,6 +205,7 @@ function StepUpDialog({
   }, [onClose, pending.trigger]);
 
   async function confirm(): Promise<void> {
+    if (busy || !password) return;
     setBusy(true);
     setError(null);
     try {
@@ -188,6 +216,20 @@ function StepUpDialog({
       setBusy(false);
     }
   }
+
+  const action = actions[pending.label];
+  const cancel = (
+    <button type="button" onClick={onClose} className="identity-action identity-dismiss">
+      Not now
+    </button>
+  );
+  const explanation = pending.canUsePassword
+    ? action.description
+    : googleHref
+      ? `Sign in with your linked Google account, then return here and ${action.retry}.`
+      : pending.label === 'add a password'
+        ? 'Request a password reset link by email and use it to set your password.'
+        : `Request a password reset link by email. Set a password, then sign in again to ${action.name}.`;
 
   // Keep the dialog outside the inert app root and any transformed containing block.
   return createPortal(
@@ -205,65 +247,46 @@ function StepUpDialog({
         aria-modal="true"
         aria-labelledby="stepup-title"
         aria-describedby="stepup-why"
-        className="max-h-full w-full min-w-0 max-w-sm overflow-y-auto overscroll-contain border border-line bg-card p-4 step-up-panel sm:p-6"
+        className="step-up-panel"
       >
-        <h2 id="stepup-title" className="text-lg font-semibold">
-          Quick check, is this you?
+        <IdentityArt />
+        <h2 id="stepup-title">
+          {pending.canUsePassword ? `${action.button}?` : `Before you ${action.name}`}
         </h2>
-        <p id="stepup-why" className="mt-2 text-sm leading-relaxed text-muted">
-          {pending.canUsePassword ? (
-            <>
-              You are about to {pending.label}. Since that changes how you sign in, confirm your
-              password first. We will not ask again for a few minutes.
-            </>
-          ) : (
-            <>
-              You are about to {pending.label}, and this browser has been signed in a while.{' '}
-              {googleHref
-                ? 'Sign in again with your linked Google account, then retry here. You can also reset by email.'
-                : 'Use a password reset link to set a password and sign in again.'}
-            </>
-          )}
-        </p>
-
+        <p id="stepup-why">{explanation}</p>
         {pending.canUsePassword ? (
           <form
-            className="mt-4 space-y-3"
             onSubmit={(e) => {
               e.preventDefault();
               void confirm();
             }}
           >
-            <label className="sr-only" htmlFor="stepup-password">
-              Your password
-            </label>
+            <label htmlFor="stepup-password">Your password</label>
             <PasswordInput
               id="stepup-password"
               value={password}
-              onChange={setPassword}
+              onChange={(value) => {
+                setPassword(value);
+                setError(null);
+              }}
               autoComplete="current-password"
-              placeholder="Your password"
+              placeholder="Enter your password"
+              describedBy={error ? 'stepup-error' : undefined}
               required
             />
             {error && (
-              <p role="alert" className="text-sm text-neg">
+              <p id="stepup-error" role="alert" className="mt-2 text-sm text-neg">
                 {error}
               </p>
             )}
-            <div className="flex flex-wrap gap-2">
-              <button
-                type="button"
-                onClick={onClose}
-                className="flex-auto rounded-xl border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:text-ink"
-              >
-                Not now
-              </button>
+            <div className="identity-actions identity-pair">
+              {cancel}
               <button
                 type="submit"
-                disabled={busy || password.length === 0}
-                className="btn-primary flex-auto rounded-xl px-3 py-2.5 text-sm font-semibold transition disabled:opacity-50"
+                disabled={busy || !password}
+                className="identity-action identity-primary"
               >
-                {busy ? 'Checking...' : 'Confirm'}
+                {busy ? 'Checking…' : action.button}
               </button>
             </div>
             {busy && (
@@ -273,29 +296,22 @@ function StepUpDialog({
             )}
           </form>
         ) : (
-          <div className="mt-4 flex flex-wrap gap-2">
-            <button
-              type="button"
-              onClick={onClose}
-              className="flex-auto rounded-xl border border-line px-3 py-2.5 text-sm font-medium text-muted transition hover:text-ink"
-            >
-              Not now
-            </button>
+          <div className="identity-actions">
             {googleHref && (
-              <a
-                href={googleHref}
-                className="btn-primary flex-auto rounded-xl px-3 py-2.5 text-center text-sm font-semibold"
-              >
+              <a href={googleHref} className="identity-action identity-primary identity-google">
+                <GoogleMark />
                 Sign in with Google
               </a>
             )}
             <Link
               to={recoveryHref}
               state={email ? { email } : undefined}
-              className={`flex-auto rounded-xl px-3 py-2.5 text-center text-sm font-semibold ${googleHref ? 'border border-line text-accent' : 'btn-primary'}`}
+              className={`identity-action ${googleHref ? 'identity-alternate' : 'identity-primary'}`}
             >
+              <AccountIcon kind="mail" />
               Reset by email
             </Link>
+            {cancel}
           </div>
         )}
       </div>

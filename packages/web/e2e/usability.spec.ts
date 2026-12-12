@@ -76,7 +76,7 @@ test('closing a password deep link keeps it closed after refresh and returns to 
   await expect(page.getByLabel('Current password', { exact: true })).toBeFocused();
   await capture(page, 'password-edit');
   await page
-    .getByRole('region', { name: 'Security', exact: true })
+    .getByRole('form', { name: 'Change password', exact: true })
     .getByRole('button', { name: 'Cancel', exact: true })
     .click();
   await expect(page).not.toHaveURL(/password=change/);

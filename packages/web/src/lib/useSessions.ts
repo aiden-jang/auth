@@ -18,6 +18,7 @@ export interface Sessions {
   setNameDraft: (value: string) => void;
   refresh: (manual?: boolean) => Promise<void>;
   revoke: (id: string) => Promise<void>;
+  passwordChanged: () => void;
   revokeOthers: (options?: { reportError?: boolean }) => Promise<boolean>;
   beginRename: (session: SessionInfo) => void;
   cancelRename: () => void;
@@ -38,6 +39,7 @@ export function useSessions(): Sessions {
   // An older GET must not undo a successful rename or device sign-out.
   const latestRefresh = useRef(0);
   const revision = useRef(0);
+  const sessionGeneration = useRef(0);
 
   const refresh = useCallback(async (manual = false): Promise<void> => {
     const request = ++latestRefresh.current;
@@ -80,32 +82,50 @@ export function useSessions(): Sessions {
   }, [justRefreshed]);
 
   const revoke = useCallback(async (id: string): Promise<void> => {
+    const generation = sessionGeneration.current;
     setRevokingId(id);
     setError(null);
     try {
       await authApi.revokeSession(id);
+      if (generation !== sessionGeneration.current) return;
       revision.current += 1;
       setJustRefreshed(false);
       setList((s) => s?.filter((x) => x.id !== id) ?? null);
       setExpandedId((current) => (current === id ? null : current));
     } catch {
-      setError('Couldn’t sign that device out. Try again.');
+      if (generation === sessionGeneration.current)
+        setError('Couldn’t sign that device out. Try again.');
     } finally {
       setRevokingId(null);
     }
   }, []);
 
+  const passwordChanged = useCallback(() => {
+    // A password update also replaces the session ID of this device.
+    sessionGeneration.current += 1;
+    setList(null);
+    setJustRefreshed(false);
+    setRefreshing(false);
+    setExpandedId(null);
+    setRenamingId(null);
+    setNameDraft('');
+    void refresh();
+  }, [refresh]);
+
   const revokeOthers = useCallback(async ({ reportError = true } = {}): Promise<boolean> => {
+    const generation = sessionGeneration.current;
     setRevokingOthers(true);
     setError(null);
     try {
       await authApi.revokeOtherSessions();
+      if (generation !== sessionGeneration.current) return false;
       revision.current += 1;
       setJustRefreshed(false);
-      setList((s) => s?.filter((x) => x.current) ?? null);
+      setList((sessions) => sessions?.filter((session) => session.current) ?? null);
       return true;
     } catch {
-      if (reportError) setError('Couldn’t sign the other devices out. Try again.');
+      if (reportError && generation === sessionGeneration.current)
+        setError('Couldn’t sign the other devices out. Try again.');
       return false;
     } finally {
       setRevokingOthers(false);
@@ -128,10 +148,12 @@ export function useSessions(): Sessions {
       event.preventDefault();
       const label = nameDraft.trim();
       if (!label) return;
+      const generation = sessionGeneration.current;
       setSavingName(true);
       setError(null);
       try {
         const { session } = await authApi.renameSession(id, label);
+        if (generation !== sessionGeneration.current) return;
         revision.current += 1;
         setJustRefreshed(false);
         setList(
@@ -142,7 +164,8 @@ export function useSessions(): Sessions {
         setRenamingId(null);
         setNameDraft('');
       } catch {
-        setError('Couldn’t rename that device. Try again.');
+        if (generation === sessionGeneration.current)
+          setError('Couldn’t rename that device. Try again.');
       } finally {
         setSavingName(false);
       }
@@ -166,6 +189,7 @@ export function useSessions(): Sessions {
     refresh,
     revoke,
     revokeOthers,
+    passwordChanged,
     beginRename,
     cancelRename,
     rename,

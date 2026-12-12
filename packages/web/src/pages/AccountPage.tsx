@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { startTransition, useEffect, useState, type ReactNode } from 'react';
 import { ApiError, authApi, googleEnabled, type AuthUser } from '../lib/api';
 import { AccountShell } from '../components/AccountShell';
 import { AccountNavigation } from '../components/AccountNavigation';
@@ -9,8 +9,9 @@ import { AccountPending } from '../components/AccountPending';
 import { AccountProfile } from '../components/AccountProfile';
 import { AppLauncher } from '../components/AppLauncher';
 import { DeleteAccount } from '../components/DeleteAccount';
+import { exactTime } from '../lib/exactTime';
 import { useSessions } from '../lib/useSessions';
-import { ConnectedAccounts } from '../components/ConnectedAccounts';
+import { ConnectedAccounts, type GoogleFeedback } from '../components/ConnectedAccounts';
 import { ExportAccount } from '../components/ExportAccount';
 import { PasskeyList } from '../components/PasskeyList';
 import { PasswordSection } from '../components/PasswordSection';
@@ -31,14 +32,6 @@ function timeAgo(iso: string): string {
   return new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
 }
 
-function exactTime(iso: string): string {
-  const date = new Date(iso);
-  return [
-    date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
-    date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
-  ].join(' · ');
-}
-
 /*
  * The message a failed "Connect Google" round-trip redirects back with. Read straight from the URL
  * rather than in an effect: it cannot change while the page is open.
@@ -48,7 +41,7 @@ function readGoogleLinkError(): string | null {
   if (params.get('error') !== 'google_failed') return null;
   switch (params.get('reason')) {
     case 'google_already_linked':
-      return 'That Google account is already linked to a different account.';
+      return 'This Google account is linked to another account. Choose Connect to try a different one.';
     case 'link_unauthenticated':
       return 'Your session expired. Sign in again to connect Google.';
     default:
@@ -79,6 +72,7 @@ export function AccountPage(): ReactNode {
     navigation.select('signin', true);
     updateChangingPw(open);
     if (!open) {
+      if (securityReviewStatus === 'secured') dismissSecurityReview();
       const url = new URL(window.location.href);
       url.searchParams.delete('password');
       window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
@@ -91,7 +85,9 @@ export function AccountPage(): ReactNode {
   /* Stamped once. "Added in the last day" only has to be right to the hour, and reading the clock
      while rendering makes the same list render differently twice. */
   const [mountedAt] = useState(() => Date.now());
-  const [googleMsg, setGoogleMsg] = useState<string | null>(googleLinkError);
+  const [googleMsg, setGoogleMsg] = useState<GoogleFeedback>(
+    googleLinkError ? { tone: 'error', text: googleLinkError } : null,
+  );
   const [securityReview, setSecurityReview] = useState(
     () => new URLSearchParams(window.location.search).get('security') === 'review',
   );
@@ -101,6 +97,7 @@ export function AccountPage(): ReactNode {
 
   function dismissSecurityReview(): void {
     setSecurityReview(false);
+    setSecurityReviewStatus(null);
     const url = new URL(window.location.href);
     url.searchParams.delete('security');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
@@ -114,11 +111,14 @@ export function AccountPage(): ReactNode {
       setSecurityReviewStatus('failed');
       return;
     }
-    setSecurityReviewStatus('secured');
-    if (user.hasPassword) {
-      setPwDone(false);
-      setChangingPw(true);
-    }
+    // Mount the autofocus field in the same transition that reveals its tab.
+    startTransition(() => {
+      setSecurityReviewStatus('secured');
+      if (user.hasPassword) {
+        setPwDone(false);
+        setChangingPw(true);
+      }
+    });
   }
 
   useEffect(() => {
@@ -218,10 +218,30 @@ export function AccountPage(): ReactNode {
   }
   if (!user) return null;
 
+  const signIn = navigation.selected.id === 'signin';
+  const editing = signIn && changingPw;
+  const passwordTitle = user.hasPassword ? 'Change password' : 'Set a password';
+  const passwordIntro =
+    !user.hasPassword && user.hasGoogle
+      ? 'Add email and password sign-in. You can keep using Google.'
+      : '';
+  const review = securityReview && (
+    <SecurityReview
+      status={securityReviewStatus}
+      hasPassword={user.hasPassword}
+      hasGoogle={user.hasGoogle}
+      busy={sessions.revokingOthers}
+      onDismiss={dismissSecurityReview}
+      onSecure={secureAccount}
+    />
+  );
+
   return (
     <AccountShell
-      title={navigation.selected.title}
-      subtitle={navigation.selected.subtitle}
+      title={editing ? passwordTitle : navigation.selected.title}
+      subtitle={
+        editing ? passwordIntro : signIn && securityReview ? '' : navigation.selected.subtitle
+      }
       navigation={<AccountNavigation navigation={navigation} />}
       identity={
         <div className="hub-identity">
@@ -242,16 +262,6 @@ export function AccountPage(): ReactNode {
       }
     >
       {stepUp.prompt}
-      {securityReview && (
-        <SecurityReview
-          status={securityReviewStatus}
-          hasPassword={user.hasPassword}
-          busy={sessions.revokingOthers}
-          onDismiss={dismissSecurityReview}
-          onSecure={secureAccount}
-        />
-      )}
-
       <div hidden={navigation.selected.id !== 'apps'}>
         <AppLauncher />
       </div>
@@ -268,20 +278,22 @@ export function AccountPage(): ReactNode {
         hidden={navigation.selected.id !== 'signin'}
         id="account-security"
         className="hub-section"
-        aria-labelledby="account-security-heading"
+        aria-label="Sign-in & security"
       >
-        <h2 id="account-security-heading" className="sr-only">
-          Sign-in & security
-        </h2>
+        {signIn && review}
         <PasswordSection
           user={user}
           changingPw={changingPw}
+          secured={securityReviewStatus === 'secured'}
           setChangingPw={setChangingPw}
           pwDone={pwDone}
           setPwDone={setPwDone}
           guard={stepUp.guard}
           onPasswordAdded={() => updateUser({ hasPassword: true })}
-          onFinished={() => securityReviewStatus === 'secured' && dismissSecurityReview()}
+          onFinished={() => {
+            sessions.passwordChanged();
+            if (securityReview && securityReviewStatus !== 'secured') dismissSecurityReview();
+          }}
         />
 
         {googleEnabled && !changingPw && (
@@ -297,6 +309,9 @@ export function AccountPage(): ReactNode {
       </section>
 
       <div hidden={navigation.selected.id !== 'devices'}>
+        {navigation.selected.id === 'devices' &&
+          !(securityReviewStatus === 'secured' && user.hasPassword) &&
+          review}
         <SessionList
           sessions={sessions}
           mountedAt={mountedAt}
