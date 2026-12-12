@@ -39,7 +39,7 @@ test('account save and delete buttons have readable text', async ({ page }) => {
         .getByRole('navigation', { name: 'Account sections' })
         .getByRole('link', { name: 'Data', exact: true })
         .click();
-      await page.getByRole('button', { name: 'Delete account', exact: true }).click();
+      await page.getByRole('button', { name: 'Review deletion', exact: true }).click();
     }
     const colors = await page.getByRole('button', { name, exact: true }).evaluate((button) => {
       const style = getComputedStyle(button);
@@ -352,15 +352,61 @@ test('verification resend reports delivery failure and reconciles an already ver
       : route.fulfill({ json: { ok: true, alreadyVerified: true } }),
   );
   await page.goto('/account#account-profile');
-  const resend = page.getByRole('button', { name: 'Resend verification email' });
+  const profile = page.getByRole('region', { name: 'Profile', exact: true });
+  const resend = profile.getByRole('button', { name: 'Resend link' });
   await resend.click();
-  await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByText('Verification email sent', { exact: true })).toHaveCount(0);
+  await expect(profile.getByRole('alert')).toContainText('Couldn’t send the link.');
+  await expect(profile.getByText(/Link sent\./)).toHaveCount(0);
+  await expect(profile.getByText('Unverified', { exact: true })).toBeVisible();
   unavailable = false;
-  await resend.click();
-  await expect(page.getByText('verified', { exact: true })).toBeVisible();
-  await expect(page.getByText('Your email is already verified.', { exact: true })).toBeVisible();
+  await profile.getByRole('button', { name: 'Try again' }).click();
+  await expect(profile.getByText('Verified', { exact: true })).toBeVisible();
+  await expect(profile.getByText('Your email is already verified.', { exact: true })).toBeVisible();
+  await expect(profile.getByRole('alert')).toHaveCount(0);
   await expect(resend).toHaveCount(0);
+});
+
+test('sending a verification link leaves the address unverified', async ({ page }) => {
+  await account(page, { emailVerified: false });
+  await page.route('**/auth/resend-verification', (route) => route.fulfill({ json: { ok: true } }));
+  await page.goto('/account#account-profile');
+  const profile = page.getByRole('region', { name: 'Profile', exact: true });
+  await profile.getByRole('button', { name: 'Resend link' }).click();
+  await expect(profile.getByRole('status')).toContainText('Link sent. Check your inbox');
+  await expect(profile.getByText('Unverified', { exact: true })).toBeVisible();
+});
+
+test('an export can be retried without starting a second download while pending', async ({
+  page,
+}) => {
+  await account(page);
+  let attempts = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/auth/export', async (route) => {
+    if (++attempts === 1) {
+      await route.fulfill({ status: 503, json: { error: 'UNAVAILABLE' } });
+      return;
+    }
+    await pending;
+    await route.fulfill({ json: { exportedAt: '2026-08-22T14:30:00Z' } });
+  });
+  await page.goto('/account#account-data');
+  const data = page.getByRole('region', { name: 'Your data', exact: true });
+  await data.getByRole('button', { name: 'Download JSON' }).click();
+  await expect(data.getByRole('alert')).toContainText('Couldn’t prepare your file.');
+  const download = page.waitForEvent('download');
+  await data.getByRole('button', { name: 'Try again' }).click();
+  try {
+    await expect(data.getByRole('button', { name: 'Preparing…' })).toBeDisabled();
+    await expect(data.getByRole('alert')).toHaveCount(0);
+  } finally {
+    release();
+  }
+  expect((await download).suggestedFilename()).toBe('aidenjang-account-2026-08-22.json');
+  expect(attempts).toBe(2);
 });
 
 test('a device-list failure does not claim there are no active sessions', async ({ page }) => {
@@ -531,8 +577,9 @@ test('a passwordless deletion can return from Google to a fresh confirmation', a
     });
   });
   await page.goto('/account#account-data');
-  await page.getByRole('button', { name: 'Delete account', exact: true }).click();
-  await page.getByLabel('Type your email to confirm').fill(user.email);
+  await page.getByRole('button', { name: 'Review deletion', exact: true }).click();
+  const confirmation = page.getByLabel(`Type ${user.email} to confirm`, { exact: true });
+  await confirmation.fill(user.email);
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const prompt = page.getByRole('dialog');
   const returnTo = '/account?delete=confirm#delete-account';
@@ -545,9 +592,9 @@ test('a passwordless deletion can return from Google to a fresh confirmation', a
     `/forgot-password?return_to=${encodeURIComponent(returnTo)}`,
   );
   await prompt.getByRole('button', { name: 'Not now' }).click();
-  await expect(page.getByLabel('Type your email to confirm')).toHaveValue(user.email);
+  await expect(confirmation).toHaveValue(user.email);
   await page.goto(returnTo);
-  await expect(page.getByLabel('Type your email to confirm')).toHaveValue('');
+  await expect(confirmation).toHaveValue('');
   expect(attempts).toBe(1);
   await page
     .getByRole('region', { name: 'Danger zone' })

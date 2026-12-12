@@ -42,22 +42,27 @@ test.describe('the display name', () => {
     await field.fill('Renamed Person');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
 
-    await expect(
-      page.getByRole('region', { name: 'Profile', exact: true }).getByText('Renamed Person'),
-    ).toBeVisible();
+    const profile = page.getByRole('region', { name: 'Profile', exact: true });
+    await expect(profile.getByText('Saved', { exact: true })).toBeVisible();
+    await expect(profile.getByText('Renamed Person')).toBeVisible();
+    await expect(page.locator('.hub-identity')).toContainText('Renamed Person');
     // Reloaded, because a name that only changed on screen has not been saved.
     await page.reload();
-    await expect(
-      page.getByRole('region', { name: 'Profile', exact: true }).getByText('Renamed Person'),
-    ).toBeVisible();
+    await expect(profile.getByText('Renamed Person')).toBeVisible();
   });
 
   test('refuses an empty name rather than saving a blank one', async ({ page }) => {
     await registerAndLand(page);
     await selectAccountSection(page, 'Profile');
     await page.getByRole('button', { name: 'Edit' }).click();
-    await page.getByLabel('Display name').fill('   ');
+    const field = page.getByLabel('Display name');
+    await field.fill('   ');
     await page.getByRole('button', { name: 'Save', exact: true }).click();
+    await expect(field).toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription(/Enter a display name\./);
+    await field.fill('Alex');
+    await expect(field).not.toHaveAttribute('aria-invalid', 'true');
+    await expect(field).toHaveAccessibleDescription('4 / 80');
 
     await page.reload();
     await expect(
@@ -156,20 +161,28 @@ test.describe('signed-in devices', () => {
 });
 
 test.describe('taking your data with you', () => {
-  test('offers a copy and says when it is ready', async ({ page }) => {
+  test('summarizes the export and reports when the download starts', async ({ page }) => {
     await registerAndLand(page);
     await selectAccountSection(page, 'Data');
+    const data = page.getByRole('region', { name: 'Your data', exact: true });
+    await expect(data.getByRole('listitem')).toHaveText([
+      'Profile',
+      'Sign-in methods',
+      'Passkey details',
+      'Active devices',
+      'Security history',
+    ]);
+    await expect(data.getByText('Excludes passwords, session tokens and app data.')).toBeVisible();
     const download = page.waitForEvent('download');
-    await page.getByRole('button', { name: 'Download copy' }).click();
+    await data.getByRole('button', { name: 'Download JSON' }).click();
     const file = await download;
     expect(file.suggestedFilename()).toMatch(/\.json$/);
-    await expect(page.getByRole('button', { name: 'Download started', exact: true })).toBeVisible();
+    await expect(data.getByRole('button', { name: 'Download started', exact: true })).toBeVisible();
     for (const width of [1440, 390, 320]) {
       await page.setViewportSize({ width, height: 780 });
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(
         true,
       );
-      const data = page.getByRole('region', { name: 'Your data', exact: true });
       await data.scrollIntoViewIfNeeded();
       await expect(data.getByRole('button')).toBeInViewport();
       await page.screenshot({
@@ -184,7 +197,7 @@ test.describe('deleting the account', () => {
   test('refuses a wrong password, and deletes nothing', async ({ page }) => {
     const email = await registerAndLand(page);
     await selectAccountSection(page, 'Data');
-    await page.getByRole('button', { name: 'Delete account' }).click();
+    await page.getByRole('button', { name: 'Review deletion' }).click();
     await page.getByLabel('Your password').fill('not the password');
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page.getByRole('alert')).toBeVisible();
@@ -199,7 +212,7 @@ test.describe('deleting the account', () => {
   test('will not submit at all with the box empty', async ({ page }) => {
     await registerAndLand(page);
     await selectAccountSection(page, 'Data');
-    await page.getByRole('button', { name: 'Delete account' }).click();
+    await page.getByRole('button', { name: 'Review deletion' }).click();
     await expect(page.getByLabel('Your password')).toHaveAttribute('required', '');
   });
 
@@ -214,7 +227,7 @@ test.describe('deleting the account', () => {
         JSON.stringify([{ email, lastUsedAt: new Date().toISOString() }]),
       );
     }, email);
-    await page.getByRole('button', { name: 'Delete account' }).click();
+    await page.getByRole('button', { name: 'Review deletion' }).click();
     await page.getByLabel('Your password').fill(password);
     await page.getByRole('button', { name: 'Delete my account' }).click();
     await expect(page).toHaveURL(/\/login|\/signup/);

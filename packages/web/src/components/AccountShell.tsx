@@ -1,10 +1,13 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
+import type { AccountSection } from '../lib/useAccountNavigation';
+import { AccountDetailsArt } from './AccountDetailsArt';
 import { MadeBy, Wordmark } from './AccountBrand';
 
 export function AccountShell({
   title,
   subtitle,
+  section,
   action,
   navigation,
   identity,
@@ -13,12 +16,14 @@ export function AccountShell({
 }: {
   title: string;
   subtitle?: string;
+  section?: AccountSection | undefined;
   action?: ReactNode;
   navigation: ReactNode;
   identity?: ReactNode;
   legal?: boolean;
   children: ReactNode;
 }): ReactNode {
+  const details = section === 'profile' || section === 'data';
   const layout = legal ? 'legal-content' : 'hub-workspace';
   const Panel = legal ? 'article' : 'div';
   const links = (
@@ -48,7 +53,7 @@ export function AccountShell({
           id="account-content"
           tabIndex={-1}
           data-focus-fallback=""
-          className={legal ? 'legal-document' : 'hub-panel'}
+          className={legal ? 'legal-document' : details ? 'hub-panel details-panel' : 'hub-panel'}
           aria-labelledby={legal ? 'account-page-heading' : undefined}
         >
           <div className="hub-intro">
@@ -56,6 +61,7 @@ export function AccountShell({
               {title}
             </h1>
             {subtitle && <p>{subtitle}</p>}
+            {details && <AccountDetailsArt section={section} />}
           </div>
           {children}
         </Panel>

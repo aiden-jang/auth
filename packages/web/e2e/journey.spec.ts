@@ -38,14 +38,14 @@ test('register, verify by the emailed link, sign out and back in', async ({ page
 
   // A brand-new account has not proved its address yet, and the page says so.
   await selectAccountSection(page, 'Profile');
-  await expect(page.getByText('unverified')).toBeVisible();
+  await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
 
   await page.goto(await linkEmailedTo(email, '/verify-email'));
   await expect(page.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Go to your account', exact: true }).click();
   await selectAccountSection(page, 'Profile');
-  await expect(page.getByText('verified', { exact: true })).toBeVisible();
+  await expect(page.getByText('Verified', { exact: true })).toBeVisible();
 
   await page.getByRole('button', { name: 'Log out' }).click();
   await expect(page).toHaveURL(/\/login/);
@@ -65,7 +65,7 @@ test('register, verify by the emailed link, sign out and back in', async ({ page
   await expect(page.getByRole('heading', { name: 'Your apps' })).toBeVisible();
   // Verified once, still verified: confirming survives signing out.
   await selectAccountSection(page, 'Profile');
-  await expect(page.getByText('verified', { exact: true })).toBeVisible();
+  await expect(page.getByText('Verified', { exact: true })).toBeVisible();
 });
 
 test('a wrong password says so and signs nobody in', async ({ page }) => {

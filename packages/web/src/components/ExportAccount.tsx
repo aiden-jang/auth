@@ -1,20 +1,35 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { authApi } from '../lib/api';
 import { AccountIcon } from './AccountIcon';
 
-/*
- * "Take a copy of everything." Its own component because the whole feature is one button, one
- * request and a filename -- and because a download that half-works is the kind of thing that only
- * shows up when somebody actually clicks it.
- */
+const contents = [
+  'Profile',
+  'Sign-in methods',
+  'Passkey details',
+  'Active devices',
+  'Security history',
+];
+const actions = {
+  ready: { icon: 'download', label: 'Download JSON', style: 'primary' },
+  preparing: { icon: 'spin', label: 'Preparing…', style: 'waiting' },
+  started: { icon: 'check', label: 'Download started', style: 'done' },
+  failed: { icon: 'refresh', label: 'Try again', style: 'primary' },
+} as const;
+
 export function ExportAccount(): ReactNode {
-  const [exportStatus, setExportStatus] = useState<'exporting' | 'downloaded' | null>(null);
-  const [exportError, setExportError] = useState<string | null>(null);
+  const [status, setStatus] = useState<keyof typeof actions>('ready');
+  const action = actions[status];
+  const disabled = status === 'preparing' || status === 'started';
+
+  useEffect(() => {
+    if (status !== 'started') return;
+    const timer = window.setTimeout(() => setStatus('ready'), 2200);
+    return () => window.clearTimeout(timer);
+  }, [status]);
 
   async function downloadAccountData(): Promise<void> {
-    if (exportStatus) return;
-    setExportStatus('exporting');
-    setExportError(null);
+    if (disabled) return;
+    setStatus('preparing');
     try {
       const data = await authApi.exportAccount();
       const href = URL.createObjectURL(
@@ -26,45 +41,58 @@ export function ExportAccount(): ReactNode {
       link.href = href;
       link.download = `aidenjang-account-${data.exportedAt.slice(0, 10)}.json`;
       document.body.appendChild(link);
-      link.click();
-      link.remove();
-      window.setTimeout(() => URL.revokeObjectURL(href), 0);
-      setExportStatus('downloaded');
-      window.setTimeout(() => setExportStatus(null), 2200);
+      try {
+        link.click();
+        setStatus('started');
+      } finally {
+        link.remove();
+        window.setTimeout(() => URL.revokeObjectURL(href), 0);
+      }
     } catch {
-      setExportStatus(null);
-      setExportError('Couldn’t prepare your account data. Try again.');
+      setStatus('failed');
     }
   }
 
   return (
-    <section aria-labelledby="your-data-heading" id="account-data" className="hub-section hub-data">
-      <div>
-        <h2 id="your-data-heading" className="sr-only">
-          Your data
-        </h2>
-        <p className="hub-data-description">
-          Download your profile, sign-in methods, active devices, and security history as JSON.
-          Passwords and session credentials are never included.
-        </p>
-        {exportError && (
-          <p role="alert" className="mt-1.5 text-xs font-medium text-neg">
-            {exportError}
-          </p>
-        )}
+    <section aria-label="Your data" id="account-data" className="hub-section line export-area">
+      <span className="mark">
+        <AccountIcon kind="file" />
+      </span>
+      <div className="export-title">
+        <h2 id="your-data-heading">Account export</h2>
+        <p>One JSON file</p>
       </div>
+      <div className="export-contents">
+        <ul className="included" aria-label="Included in the export">
+          {contents.map((item) => (
+            <li key={item}>
+              <AccountIcon kind="tick" />
+              {item}
+            </li>
+          ))}
+        </ul>
+        <p className="excluded">
+          <AccountIcon kind="lock" />
+          <span>Excludes passwords, session tokens and app data.</span>
+        </p>
+      </div>
+      {status === 'failed' && (
+        <p role="alert" id="export-error" className="message error">
+          <AccountIcon kind="error" />
+          <span>Couldn’t prepare your file. Try again in a moment.</span>
+        </p>
+      )}
       <button
         type="button"
         onClick={() => void downloadAccountData()}
-        disabled={exportStatus !== null}
-        className="hub-outline disabled:cursor-default disabled:opacity-60"
+        disabled={disabled}
+        aria-live="polite"
+        aria-atomic="true"
+        aria-describedby={status === 'failed' ? 'export-error' : undefined}
+        className={`detail-action ${action.style}`}
       >
-        <AccountIcon kind="download" />
-        {exportStatus === 'exporting'
-          ? 'Preparing…'
-          : exportStatus === 'downloaded'
-            ? 'Download started'
-            : 'Download copy'}
+        <AccountIcon kind={action.icon} />
+        {action.label}
       </button>
     </section>
   );

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { APPS } from '../lib/apps';
 import type { useAccountNavigation } from '../lib/useAccountNavigation';
+import { AccountDetailsPending } from './AccountDetailsPending';
 import { AccountIcon } from './AccountIcon';
 import { AccountNavigation } from './AccountNavigation';
 import { AccountShell } from './AccountShell';
@@ -35,6 +36,9 @@ function PendingIdentity({ failed }: { failed: boolean }): ReactNode {
 }
 
 function Placeholders({ section }: { section: Navigation['selected']['id'] }): ReactNode {
+  if (section === 'profile' || section === 'data') {
+    return <AccountDetailsPending section={section} />;
+  }
   if (section === 'apps') {
     return (
       <div className="hub-app-grid pending-apps">
@@ -101,6 +105,7 @@ export function AccountPending({
   const { selected } = navigation;
   return (
     <AccountShell
+      section={error ? undefined : selected.id}
       title={selected.title}
       subtitle={selected.subtitle}
       navigation={<AccountNavigation navigation={navigation} />}

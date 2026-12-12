@@ -158,3 +158,54 @@
     font-size: 17px;
   }
 }
+.details-loading .skeleton {
+  max-width: 100%;
+  background: #e7ecf4;
+}
+.details-loading .skeleton.h-11 {
+  border-radius: 10px;
+}
+.details-loading :is(.value, .excluded, .export-title, .danger-copy) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 10px;
+  min-height: 1lh;
+}
+.details-loading .export-title {
+  min-height: 45px;
+}
+.details-loading .danger-copy {
+  min-height: 2lh;
+}
+.details-loading .key .skeleton,
+.details-loading .excluded .skeleton,
+.details-loading .danger-copy .skeleton:last-child,
+.details-loading .export-title .skeleton:last-child {
+  background: #edf1f7;
+}
+.details-loading .danger {
+  background: #fcfdff;
+  border-color: #e5eaf2;
+}
+@media (max-width: 779px) {
+  .details-loading .export-title {
+    min-height: 42px;
+  }
+  .details-loading .danger-copy {
+    min-height: 3lh;
+  }
+}
+@media (max-width: 700px) {
+  .hub-shell:has(.details-loading) .hub-masthead {
+    min-height: 80px;
+  }
+  .hub-shell:has(.details-loading) .pending-person {
+    min-height: 39px;
+  }
+}
+@media (max-width: 362px) {
+  .details-loading .excluded {
+    min-height: 2lh;
+  }
+}

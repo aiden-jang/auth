@@ -238,6 +238,7 @@ export function AccountPage(): ReactNode {
 
   return (
     <AccountShell
+      section={navigation.selected.id}
       title={editing ? passwordTitle : navigation.selected.title}
       subtitle={
         editing ? passwordIntro : signIn && securityReview ? '' : navigation.selected.subtitle

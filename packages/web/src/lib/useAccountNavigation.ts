@@ -13,7 +13,7 @@ const sections = [
     hash: 'account-profile',
     label: 'Profile',
     title: 'Profile',
-    subtitle: 'Your name and email, in one place.',
+    subtitle: 'Your details across aidenjang apps.',
   },
   {
     id: 'signin',
@@ -34,9 +34,11 @@ const sections = [
     hash: 'account-data',
     label: 'Data',
     title: 'Your data',
-    subtitle: 'Take a copy of your account data or delete your account.',
+    subtitle: 'Get a copy of your data or close your account.',
   },
 ] as const;
+
+export type AccountSection = (typeof sections)[number]['id'];
 
 export function useAccountNavigation() {
   const location = useLocation();
@@ -57,7 +59,7 @@ export function useAccountNavigation() {
         ? 2
         : 0;
   const selected = sections.find((section) => `#${section.hash}` === hash) ?? sections[fallback];
-  const select = (id: (typeof sections)[number]['id'], replace = false) => {
+  const select = (id: AccountSection, replace = false) => {
     const section = sections.find((item) => item.id === id)!;
     const current = new URL(window.location.href);
     void navigate(

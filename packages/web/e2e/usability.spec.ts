@@ -143,7 +143,12 @@ test('deletion focuses confirmation and never offers a false cancellation during
   await account(page);
   await page.goto('/account#account-data');
   const danger = page.getByRole('region', { name: 'Danger zone', exact: true });
-  const open = danger.getByRole('button', { name: 'Delete account', exact: true });
+  await expect(
+    danger.getByText(/permanently deletes your account and signs you out of all apps/),
+  ).toBeVisible();
+  await expect(danger.getByText('To erase app data, delete it in each app first.')).toBeVisible();
+  await expect(danger.getByRole('button', { name: 'Delete my account' })).toHaveCount(0);
+  const open = danger.getByRole('button', { name: 'Review deletion', exact: true });
   await open.click();
   await expect(page.getByLabel('Your password', { exact: true })).toBeFocused();
   await danger.getByRole('button', { name: 'Cancel', exact: true }).click();

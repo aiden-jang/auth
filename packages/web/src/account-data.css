@@ -1,0 +1,243 @@
+.details-panel .export-title p {
+  margin-top: 3px;
+  font-size: 13px;
+  color: var(--detail-muted);
+}
+.export-contents {
+  grid-column: 2 / -1;
+  grid-row: 2;
+  min-width: 0;
+}
+.export-area > :is(.detail-action, .skeleton:last-child) {
+  grid-column: 3;
+  grid-row: 1;
+  justify-self: end;
+  min-width: 166px;
+}
+.export-area .included {
+  display: flex;
+  flex-wrap: wrap;
+  list-style: none;
+  margin: 19px 0 0;
+  gap: 9px 17px;
+  padding: 0;
+  color: #344665;
+  line-height: 1.5;
+  font-size: 13px;
+}
+.export-area .included li {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  min-height: 20px;
+}
+.export-contents svg {
+  width: 15px;
+  height: 15px;
+}
+.export-area .included svg {
+  color: var(--color-accent);
+  stroke-width: 2;
+}
+.export-area .excluded {
+  display: flex;
+  color: var(--detail-muted);
+  font-size: 13px;
+  line-height: 1.5;
+  margin-top: 14px;
+  align-items: baseline;
+  gap: 7px;
+}
+.export-area .excluded svg {
+  align-self: flex-start;
+  margin-top: 2px;
+}
+.details-panel .export-area .message {
+  grid-column: 2 / -1;
+  grid-row: 3;
+  margin: 15px 0 0;
+}
+
+.details-panel .danger {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px 20px;
+  align-items: center;
+  background: #fffafa;
+  border: 1px solid #efd9d9;
+  border-radius: 15px;
+  padding: 21px 22px;
+}
+.details-panel .danger.expanded {
+  grid-template-columns: minmax(0, 1fr);
+}
+.danger-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.danger-title .mark {
+  background: #ffecec;
+  color: var(--detail-red);
+  height: 36px;
+  width: 36px;
+  border-radius: 11px;
+}
+.danger-title .mark svg {
+  height: 19px;
+  width: 19px;
+}
+.danger-copy {
+  font-size: 14px;
+  line-height: 1.6;
+  color: #525e72;
+  grid-column: 1;
+  text-wrap: pretty;
+}
+.danger-copy strong {
+  font-weight: 500;
+  color: #394253;
+}
+.danger > :is(.detail-action, .skeleton) {
+  grid-row: 1 / 3;
+  grid-column: 2;
+}
+.details-panel .outline-red {
+  border-color: #e4bdbd;
+  color: var(--detail-red);
+  flex-direction: row-reverse;
+  gap: 5px;
+}
+.outline-red svg {
+  transform: rotate(-90deg);
+}
+.details-panel .outline-red:enabled:hover {
+  background: #fff3f2;
+  border-color: var(--detail-red);
+  color: var(--detail-red);
+}
+.details-panel .destructive {
+  color: white;
+  background: #ac3938;
+  border-color: #ac3938;
+}
+.details-panel .destructive:enabled:hover {
+  color: white;
+  background: #902d2c;
+  border-color: #902d2c;
+}
+.danger .confirm {
+  margin-top: 9px;
+  padding-top: 17px;
+  border-top: 1px solid #efdfdf;
+}
+.danger .confirm label {
+  display: block;
+  margin-bottom: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+.danger .confirm label strong {
+  font-weight: 500;
+}
+.danger #delete-password {
+  padding-inline-end: 44px;
+}
+.danger .confirm .actions {
+  margin-top: 19px;
+  justify-content: end;
+}
+.danger .confirm input::placeholder {
+  color: #6d778a;
+}
+@media (max-width: 1040px) {
+  .details-panel .danger {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .danger > :is(.detail-action, .skeleton) {
+    grid-column: 1;
+    grid-row: auto;
+    justify-self: start;
+    margin-top: 8px;
+  }
+  .export-contents,
+  .details-panel .export-area .message {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 779px) {
+  .details-panel .export-title p {
+    font-size: 12px;
+  }
+  .details-panel .export-area {
+    grid-template-columns: var(--detail-mark) minmax(0, 1fr);
+    padding-block: 18px 21px;
+  }
+  .export-area .included {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 6px 10px;
+    margin-top: 14px;
+    font-size: 13px;
+  }
+  .export-area .excluded {
+    font-size: 12px;
+    margin-top: 12px;
+    gap: 5px;
+  }
+  .export-area > :is(.detail-action, .skeleton:last-child) {
+    grid-column: 1 / -1;
+    grid-row: 4;
+    width: 100%;
+    margin-top: 15px;
+  }
+  .details-panel .danger {
+    padding: 15px 16px;
+    gap: 9px;
+    border-radius: 13px;
+  }
+  .danger-copy {
+    font-size: 13px;
+    line-height: 1.55;
+  }
+  .danger > :is(.detail-action, .skeleton) {
+    width: 100%;
+    margin-top: 5px;
+  }
+  .danger-title .mark {
+    height: 31px;
+    width: 31px;
+    border-radius: 9px;
+  }
+  .danger-title .mark svg {
+    width: 17px;
+    height: 17px;
+  }
+  .danger .confirm {
+    margin-top: 5px;
+    padding-top: 14px;
+  }
+  .danger .confirm label {
+    font-size: 13px;
+  }
+  .danger .confirm .actions {
+    gap: 8px;
+    margin-top: 15px;
+  }
+  .danger .confirm .destructive {
+    flex: 1;
+  }
+}
+@media (max-width: 370px) {
+  .export-area .included {
+    column-gap: 5px;
+    font-size: 12px;
+  }
+  .details-panel .danger {
+    padding: 14px 12px;
+  }
+  .danger .confirm .actions button {
+    padding-inline: 9px;
+    font-size: 12px;
+  }
+}

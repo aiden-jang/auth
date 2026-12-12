@@ -174,7 +174,8 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
   user.hasPassword = false;
   user.hasGoogle = true;
   await page.goto('/account?delete=confirm#delete-account');
-  await expect(page.getByLabel('Type your email to confirm')).toBeFocused();
+  const confirmation = page.getByLabel(`Type ${user.email} to confirm`, { exact: true });
+  await expect(confirmation).toBeFocused();
   await expect(navigation.getByRole('link', { name: 'Data', exact: true })).toHaveAttribute(
     'aria-current',
     'page',
@@ -189,5 +190,5 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
     'aria-current',
     'page',
   );
-  await expect(page.getByLabel('Type your email to confirm')).toHaveCount(0);
+  await expect(confirmation).toHaveCount(0);
 });

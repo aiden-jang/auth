@@ -1,5 +1,7 @@
 @import 'tailwindcss';
 @import './account.css';
+@import './account-details.css';
+@import './account-data.css';
 @import './sign-in-methods.css';
 @import './security-review.css';
 @import './legal.css';

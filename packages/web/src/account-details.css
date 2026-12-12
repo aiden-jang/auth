@@ -1,0 +1,398 @@
+.hub-panel.details-panel {
+  --detail-muted: #53647e;
+  --detail-red: #a13a39;
+  --detail-mark: 44px;
+  --detail-gap: 15px;
+  align-self: start;
+  min-height: 0;
+  overflow-wrap: anywhere;
+}
+.details-panel .hub-intro {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-rows: auto auto;
+  align-items: center;
+  column-gap: 15px;
+  margin-bottom: 24px;
+}
+.details-panel .hub-intro h1 {
+  align-self: end;
+}
+.details-panel .hub-intro p {
+  grid-column: 1;
+  line-height: 1.5;
+  align-self: start;
+  margin-top: 8px;
+}
+.sheet-art {
+  grid-column: 2;
+  grid-row: 1 / 3;
+  width: 115px;
+  display: block;
+  margin: -4px 0;
+}
+.details-panel .line {
+  border-top: 1px solid var(--color-line);
+  padding: 26px 0;
+}
+.details-panel .line:last-child {
+  padding-bottom: 1px;
+}
+.details-panel :is(.detail, .edit-form, .export-area) {
+  display: grid;
+  align-items: center;
+  grid-template-columns: var(--detail-mark) minmax(0, 1fr) auto;
+  column-gap: var(--detail-gap);
+}
+.details-panel .mark {
+  width: var(--detail-mark);
+  height: var(--detail-mark);
+  border-radius: 13px;
+  display: grid;
+  place-items: center;
+  background: #eff4ff;
+  color: var(--color-accent);
+}
+.details-panel .mark svg {
+  width: 22px;
+  height: 22px;
+}
+.details-panel :is(.key, .badge, .detail-action, .invalid-text, .actions) {
+  display: flex;
+  align-items: center;
+}
+.details-panel .key {
+  color: var(--detail-muted);
+  font-size: 13px;
+  min-height: 21px;
+  gap: 9px;
+  line-height: 1.35;
+  flex-wrap: wrap;
+}
+.details-panel .badge {
+  padding: 3px 7px 3px 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  background: #e9f7ef;
+  color: #216644;
+  line-height: 1.3;
+  border-radius: 6px;
+  gap: 4px;
+}
+.details-panel .badge svg {
+  width: 14px;
+  height: 14px;
+}
+.details-panel .badge.pending {
+  color: #86530b;
+  background: #fff3dd;
+}
+.details-panel .value,
+.details-panel .export-title h2,
+.details-panel .danger-title h2 {
+  font-weight: 500;
+  font-size: 17px;
+  line-height: 1.35;
+  letter-spacing: -0.024em;
+}
+.details-panel .value {
+  margin-top: 5px;
+}
+
+.details-panel .detail-action {
+  font-weight: 500;
+  justify-content: center;
+  gap: 8px;
+  line-height: 1.25;
+  padding: 10px 17px;
+  min-height: 44px;
+  border: 1px solid #c7d1e1;
+  border-radius: 10px;
+  font-size: 14px;
+  background: var(--color-card);
+  color: #304463;
+  white-space: nowrap;
+}
+.detail-action svg {
+  width: 16px;
+  height: 16px;
+}
+.details-panel .row-action {
+  min-width: 105px;
+}
+.details-panel .primary {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: var(--color-accent-ink);
+}
+.details-panel .done {
+  background: #edf8f3;
+  color: #22684d;
+  border-color: #c3e3d3;
+}
+.details-panel .waiting,
+.details-panel .box.muted {
+  background: #f4f7fb;
+  color: #566784;
+  border-color: #dce4f1;
+}
+.details-panel .detail-action:enabled:hover {
+  border-color: var(--color-accent);
+  color: var(--color-accent);
+}
+.details-panel .detail-action.primary:enabled:hover {
+  background: #2148b2;
+  color: var(--color-accent-ink);
+}
+.details-panel .detail-action:disabled {
+  cursor: default;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .detail-action.waiting svg,
+  .detail-action.destructive:disabled svg {
+    animation: detail-spin 1s linear infinite;
+  }
+}
+@keyframes detail-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.details-panel .message {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  line-height: 1.5;
+  font-size: 13px;
+  margin: 17px 0 0 calc(var(--detail-mark) + var(--detail-gap));
+  border-radius: 12px;
+  padding: 14px;
+}
+.details-panel .message > svg {
+  width: 17px;
+  height: 17px;
+}
+.details-panel .message span {
+  flex: 1;
+}
+.details-panel .message .detail-action {
+  font-size: 13px;
+  padding-inline: 13px;
+}
+.details-panel .message:has(button) {
+  padding: 10px 10px 10px 14px;
+}
+.details-panel .info-blue {
+  background: #f0f5ff;
+  color: #385385;
+}
+.details-panel .success {
+  background: #edf8f3;
+  color: #216346;
+}
+.details-panel .message.error {
+  background: #fff3f2;
+  color: #903e3b;
+}
+.details-panel .message .secondary {
+  border-color: #cad9f8;
+  color: #244ebd;
+}
+.details-panel .message.error button {
+  border-color: #e8c6c5;
+  color: #903e3b;
+}
+
+.details-panel .edit-form {
+  align-items: start;
+}
+.details-panel .edit-form > .mark {
+  margin-top: 27px;
+}
+.details-panel .edit-label {
+  justify-content: space-between;
+  font-weight: 500;
+  color: var(--color-ink);
+  margin-bottom: 6px;
+}
+.details-panel .edit-label span {
+  color: var(--detail-muted);
+  font-weight: 400;
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.details-panel .actions {
+  gap: 10px;
+}
+.details-panel .edit-form .actions {
+  margin-top: 27px;
+}
+.details-panel :is(.box, .confirm input) {
+  width: 100%;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid var(--color-control-line);
+  padding: 0 13px;
+  background: var(--color-field);
+  color: var(--color-ink);
+  line-height: 1.4;
+  height: 46px;
+  letter-spacing: -0.015em;
+}
+.details-panel :is(.box, .confirm input):focus {
+  outline: none;
+  border-color: var(--color-accent);
+  box-shadow: 0 0 0 3px #e5edff;
+}
+.details-panel :is(.box.invalid, .confirm input[aria-invalid='true']) {
+  border-color: #b94744;
+  box-shadow: 0 0 0 3px #fbe5e5;
+}
+.details-panel .invalid-text,
+.details-panel .small-note {
+  font-size: 13px;
+  margin-top: 9px;
+  gap: 7px;
+  line-height: 1.4;
+  color: var(--detail-red);
+}
+.details-panel .invalid-text svg {
+  width: 15px;
+  height: 15px;
+}
+.details-panel .small-note {
+  color: var(--detail-muted);
+}
+
+@media (max-width: 1040px) {
+  .details-panel .edit-form {
+    grid-template-columns: var(--detail-mark) minmax(0, 1fr);
+  }
+  .details-panel .edit-form .actions {
+    grid-column: 2;
+    justify-content: end;
+    margin-top: 15px;
+  }
+  .details-panel .message {
+    margin-left: 0;
+  }
+}
+@media (max-width: 779px) {
+  .hub-panel.details-panel {
+    --detail-mark: 38px;
+    --detail-gap: 10px;
+  }
+  .details-panel .hub-intro {
+    margin-bottom: 20px;
+    column-gap: 5px;
+  }
+  .details-panel .hub-intro p {
+    margin-top: 7px;
+    font-size: 13px;
+    line-height: 1.48;
+  }
+  .sheet-art {
+    width: 80px;
+  }
+  .details-panel .line {
+    padding: 21px 0;
+  }
+  .details-panel .line:last-child {
+    padding-bottom: 0;
+  }
+  .details-panel .mark {
+    border-radius: 11px;
+  }
+  .details-panel .mark svg {
+    width: 20px;
+    height: 20px;
+  }
+  .details-panel .key {
+    font-size: 12px;
+    gap: 6px;
+  }
+  .details-panel .value {
+    font-size: 15px;
+    margin-top: 4px;
+    line-height: 1.4;
+  }
+  .details-panel :is(.export-title h2, .danger-title h2) {
+    font-size: 16px;
+  }
+  .details-panel .badge {
+    font-size: 11px;
+    padding: 3px 6px;
+    gap: 3px;
+  }
+  .details-panel .badge svg {
+    width: 13px;
+    height: 13px;
+  }
+  .details-panel .detail-action {
+    font-size: 13px;
+    padding-inline: 12px;
+    gap: 6px;
+  }
+  .details-panel .row-action {
+    min-width: 84px;
+    padding-inline: 5px;
+  }
+  .details-panel .message,
+  .details-panel .message:has(button) {
+    display: grid;
+    grid-template-columns: 17px minmax(0, 1fr);
+    align-items: start;
+    padding: 14px;
+    gap: 12px 8px;
+    margin-top: 16px;
+  }
+  .details-panel .message > svg {
+    margin-top: 1px;
+  }
+  .details-panel .message button {
+    grid-column: 1 / -1;
+  }
+  .details-panel .edit-form {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .details-panel .edit-form > .mark {
+    display: none;
+  }
+  .details-panel .edit-form .actions {
+    grid-column: 1;
+  }
+  .details-panel .edit-form .edit-label {
+    font-size: 13px;
+  }
+  .details-panel .edit-form .actions button {
+    flex: 1;
+  }
+  .details-panel .small-note,
+  .details-panel .invalid-text {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .hub-panel.details-panel {
+    --detail-mark: 32px;
+    --detail-gap: 8px;
+  }
+  .sheet-art {
+    width: 62px;
+  }
+  .details-panel .mark {
+    height: 34px;
+  }
+  .details-panel .value {
+    font-size: 13px;
+  }
+  .details-panel .row-action {
+    min-width: 72px;
+    font-size: 12px;
+    gap: 4px;
+  }
+  .details-panel .row-action svg {
+    width: 14px;
+  }
+}

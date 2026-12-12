@@ -38,8 +38,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.hub-logout,
-.hub-outline {
+.hub-logout {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -48,22 +47,11 @@
   min-height: 44px;
   padding: 10px 14px;
   border-radius: 8px;
-}
-.hub-logout {
   color: var(--color-accent);
 }
 .hub-logout:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
-}
-.hub-outline {
-  font-size: 13px;
-  border: 1px solid #bac7d7;
-  background: var(--color-card);
-}
-.hub-outline:hover {
-  border-color: var(--color-accent);
-  color: var(--color-accent);
 }
 .hub-workspace,
 .legal-content {
@@ -212,48 +200,6 @@
   width: 14px;
   height: 14px;
 }
-.hub-profile > div {
-  display: grid;
-  grid-template-columns: 120px minmax(0, 1fr);
-  align-items: center;
-  gap: 20px;
-  min-height: 74px;
-  padding-block: 14px;
-  border-bottom: 1px solid var(--color-line);
-}
-.hub-profile > div:last-child {
-  border-bottom: 0;
-}
-.hub-profile-value {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 16px;
-  min-width: 0;
-  overflow-wrap: anywhere;
-  font-weight: 500;
-}
-.hub-profile > .hub-profile-edit {
-  display: block;
-  padding-bottom: 12px;
-}
-.hub-profile-edit input {
-  font-size: 16px;
-}
-.hub-verified {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 8px;
-  border-radius: 6px;
-  background: #edf7f1;
-  color: var(--color-pos);
-  font-size: 12px;
-}
-.hub-verified .account-icon {
-  width: 14px;
-  height: 14px;
-}
 .hub-shell button,
 .hub-shell input {
   min-height: 44px;
@@ -271,26 +217,6 @@
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-}
-.hub-data {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 25px;
-}
-.hub-data-description {
-  max-width: 52ch;
-  margin-top: 12px;
-  color: var(--color-muted);
-  font-size: 13px;
-  line-height: 1.65;
-}
-.hub-danger {
-  margin-top: 30px;
-  padding: 22px;
-  border: 1px solid #efdcdc;
-  border-radius: 13px;
-  background: #fffafa;
 }
 .hub-footer {
   display: flex;
@@ -381,10 +307,6 @@
     padding: 8px 0;
     font-size: 13px;
   }
-  .hub-outline {
-    padding: 9px 12px;
-    font-size: 12px;
-  }
   .hub-identity {
     margin: 0 4px 16px;
     padding: 0 0 17px;
@@ -426,30 +348,8 @@
     gap: 4px 16px;
     padding-bottom: max(22px, env(safe-area-inset-bottom));
   }
-  .hub-profile > div {
-    grid-template-columns: minmax(0, 1fr);
-    gap: 4px;
-    padding-block: 13px;
-    min-height: 80px;
-  }
-  .hub-profile dt {
-    font-size: 12px;
-  }
-  .hub-profile-value {
-    gap: 8px;
-    font-size: 13px;
-  }
   .hub-section-top {
     gap: 8px;
-  }
-  .hub-data {
-    align-items: start;
-    flex-direction: column;
-    gap: 16px;
-  }
-  .hub-danger {
-    margin-top: 26px;
-    padding: 18px;
   }
 }
 @media (max-width: 359px) {

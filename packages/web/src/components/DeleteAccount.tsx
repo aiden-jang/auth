@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useReturnFocus } from '../lib/useReturnFocus';
-import { authApi, type AuthUser } from '../lib/api';
-import { inputClass, labelClass } from './AuthCard';
+import { ApiError, authApi, type AuthUser } from '../lib/api';
+import { AccountIcon } from './AccountIcon';
 import { PasswordInput } from './PasswordInput';
 import type { StepUp } from './StepUpPrompt';
 import { forgetRecentAccount } from '../lib/recentAccount';
@@ -26,7 +26,14 @@ export function DeleteAccount({
   const [deletePw, setDeletePw] = useState('');
   const [deleteConfirm, setDeleteConfirm] = useState('');
   const [deleting, setDeleting] = useState(false);
-  const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [deleteError, setDeleteError] = useState<{ message: string; invalid: boolean } | null>(
+    null,
+  );
+  const description = deleteError
+    ? 'delete-warning delete-error'
+    : user.hasPassword
+      ? 'delete-warning'
+      : 'delete-warning delete-hint';
 
   async function submitDelete(e: FormEvent): Promise<void> {
     e.preventDefault();
@@ -50,7 +57,16 @@ export function DeleteAccount({
       announceSessionChange();
       window.location.replace('/login');
     } catch (err) {
-      setDeleteError(err instanceof Error ? err.message : 'Could not delete your account.');
+      const code = err instanceof ApiError ? err.code : null;
+      setDeleteError({
+        invalid: code === 'CONFIRM_MISMATCH' || code === 'INVALID_CREDENTIALS',
+        message:
+          code === 'CONFIRM_MISMATCH'
+            ? 'The email addresses don’t match.'
+            : err instanceof Error
+              ? err.message
+              : 'Could not delete your account.',
+      });
     } finally {
       setDeleting(false);
     }
@@ -70,69 +86,90 @@ export function DeleteAccount({
   }
 
   return (
-    <section id="delete-account" aria-label="Danger zone" className="hub-danger">
+    <section
+      id="delete-account"
+      aria-label="Danger zone"
+      className={showDelete ? 'danger expanded' : 'danger'}
+    >
+      <div className="danger-title">
+        <span className="mark">
+          <AccountIcon kind="trash" />
+        </span>
+        <h2>Delete account</h2>
+      </div>
+      <p className="danger-copy" id="delete-warning">
+        This permanently deletes your account and signs you out of all apps.{' '}
+        <strong>To erase app data, delete it in each app first.</strong>
+      </p>
       {showDelete ? (
-        <form onSubmit={(e) => void submitDelete(e)} className="space-y-3">
-          <h2 className="text-sm font-semibold text-neg">Delete account</h2>
-          <p className="text-sm text-muted">
-            This permanently deletes your account and signs you out of every app. It cannot be
-            undone. App data is managed separately. Delete it in each app before removing your
-            sign-in.
-          </p>
+        <form onSubmit={(e) => void submitDelete(e)} className="confirm">
           {user.hasPassword ? (
-            <div>
-              {/* Labelled, not just placeheld: a placeholder disappears on the first keystroke
-                    and is the only name a screen reader had for the field guarding this. */}
-              <label htmlFor="delete-password" className={labelClass}>
-                Your password
-              </label>
+            <>
+              <label htmlFor="delete-password">Your password</label>
               <PasswordInput
                 id="delete-password"
                 autoComplete="current-password"
-                placeholder="Your password"
+                placeholder="Enter your password"
                 value={deletePw}
+                describedBy={description}
+                invalid={deleteError?.invalid}
                 autoFocus
-                onChange={setDeletePw}
+                onChange={(value) => {
+                  setDeletePw(value);
+                  setDeleteError(null);
+                }}
                 required
               />
-            </div>
+            </>
           ) : (
-            <div>
-              <label htmlFor="delete-confirm" className={labelClass}>
-                Type your email to confirm
+            <>
+              <label htmlFor="delete-confirm">
+                Type <strong>{user.email}</strong> to confirm
               </label>
               <input
                 id="delete-confirm"
-                className={inputClass}
+                className="box"
                 value={deleteConfirm}
+                aria-describedby={description}
+                aria-invalid={deleteError?.invalid}
                 autoFocus
-                onChange={(e) => setDeleteConfirm(e.target.value)}
-                placeholder={user.email}
+                onChange={(e) => {
+                  setDeleteConfirm(e.target.value);
+                  setDeleteError(null);
+                }}
+                inputMode="email"
+                autoCapitalize="none"
+                spellCheck={false}
+                placeholder="Email address"
                 autoComplete="off"
                 readOnly={deleting}
                 required
               />
-            </div>
+              {!deleteError && (
+                <p className="small-note" id="delete-hint">
+                  You may need to sign in again to confirm.
+                </p>
+              )}
+            </>
           )}
           {deleteError && (
-            <p role="alert" className="text-sm font-medium text-neg">
-              {deleteError}
+            <p role="alert" id="delete-error" className="invalid-text">
+              <AccountIcon kind="error" />
+              {deleteError.message}
             </p>
           )}
-          <div className="flex flex-wrap gap-2">
-            <button
-              className="cursor-pointer rounded-full bg-neg px-5 py-2.5 text-sm font-semibold text-canvas transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
-              disabled={deleting}
-            >
-              {deleting ? 'Deleting...' : 'Delete my account'}
-            </button>
+          <div className="actions">
             <button
               type="button"
               disabled={deleting}
               onClick={closeDelete}
-              className="cursor-pointer rounded-full border border-line px-4 py-2.5 text-sm text-muted transition hover:text-ink"
+              className="detail-action"
             >
               Cancel
+            </button>
+            <button type="submit" className="detail-action destructive" disabled={deleting}>
+              <AccountIcon kind={deleting ? 'spin' : 'trash'} />
+              {deleting ? 'Deleting...' : 'Delete my account'}
             </button>
           </div>
         </form>
@@ -141,9 +178,11 @@ export function DeleteAccount({
           type="button"
           ref={deleteTrigger}
           onClick={() => setShowDelete(true)}
-          className="cursor-pointer text-sm font-medium text-neg hover:underline"
+          aria-describedby="delete-warning"
+          className="detail-action outline-red"
         >
-          Delete account
+          <AccountIcon kind="chevron" />
+          Review deletion
         </button>
       )}
     </section>
