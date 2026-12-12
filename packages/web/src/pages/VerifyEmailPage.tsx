@@ -3,6 +3,8 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
 import { ApiError, authApi } from '../lib/api';
 import { AuthCard } from '../components/AuthCard';
+import { AccountIcon } from '../components/AccountIcon';
+import { AppMark } from '../components/AppMark';
 import { reassurance } from '../lib/reassurance';
 
 export function VerifyEmailPage(): ReactNode {
@@ -47,6 +49,44 @@ export function VerifyEmailPage(): ReactNode {
     };
   }, [token, attempt]);
 
+  if (status === 'ok') {
+    const destination = returnTo && returnApp;
+    return (
+      <AuthCard title="Email verified" outcome="verified">
+        <p role="status" className="outcome-message">
+          {destination
+            ? 'You can close this page or return to the app.'
+            : 'You can close this page or go to your account.'}
+        </p>
+        {returnTo && destination ? (
+          <a href={returnTo} className="follow-up btn-primary">
+            <AppMark name={destination.name} />
+            <span>
+              Continue to <span translate="no">{destination.name}</span>
+            </span>
+            <AccountIcon kind="forward" />
+          </a>
+        ) : (
+          <Link to="/account" className="follow-up btn-primary">
+            Go to your account <AccountIcon kind="forward" />
+          </Link>
+        )}
+      </AuthCard>
+    );
+  }
+  if (status === 'error' && !retryable) {
+    return (
+      <AuthCard title="Link expired or invalid" outcome="expired">
+        <p role="alert" className="outcome-message">
+          Open your account to request a new verification email.
+        </p>
+        <Link to={resendHref} className="follow-up btn-primary">
+          Go to your account <AccountIcon kind="forward" />
+        </Link>
+      </AuthCard>
+    );
+  }
+
   return (
     <AuthCard title="Verify your email" returnApp={returnApp} artwork="mail">
       {status === 'pending' && (
@@ -57,37 +97,21 @@ export function VerifyEmailPage(): ReactNode {
           </p>
         </div>
       )}
-      {status === 'ok' && (
-        <div className="flex flex-col items-start gap-4">
-          <p className="text-sm text-pos">Your email is verified. Nothing else to do.</p>
-          {returnTo && returnApp ? (
-            <a href={returnTo} className="font-medium text-accent hover:underline">
-              Continue to {returnApp.name}
-            </a>
-          ) : (
-            <Link to="/account" className="font-medium text-accent hover:underline">
-              Go to your account
-            </Link>
-          )}
-        </div>
-      )}
       {status === 'error' && (
         <div className="flex flex-col items-start gap-4">
           <p role="alert" className="text-sm text-neg">
-            {error ?? 'That verification link is invalid or expired.'}
+            {error ?? 'Could not verify your email. Please try again.'}
           </p>
-          {retryable && (
-            <button
-              type="button"
-              onClick={() => {
-                setStatus('pending');
-                setAttempt((value) => value + 1);
-              }}
-              className="btn-primary rounded-xl px-5 py-3 font-semibold"
-            >
-              Try again
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={() => {
+              setStatus('pending');
+              setAttempt((value) => value + 1);
+            }}
+            className="btn-primary rounded-xl px-5 py-3 font-semibold"
+          >
+            Try again
+          </button>
           <Link to={resendHref} className="font-medium text-accent hover:underline">
             Go to your account to resend it
           </Link>

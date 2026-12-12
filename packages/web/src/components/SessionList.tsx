@@ -1,92 +1,49 @@
-import { useRef, type FormEvent, type ReactNode } from 'react';
+import { useRef, type ReactNode } from 'react';
+import type { SessionInfo } from '../lib/api';
+import { reassurance } from '../lib/reassurance';
+import { sessionHorizon, type SessionHorizon } from '../lib/sessionHorizon';
 import { useReturnFocus } from '../lib/useReturnFocus';
 import type { Sessions } from '../lib/useSessions';
-import { reassurance } from '../lib/reassurance';
-import { sessionHorizon } from '../lib/sessionHorizon';
+import { AccountIcon } from './AccountIcon';
 import { inputClass } from './AuthCard';
 import { Skeleton } from './Skeleton';
-import { AccountIcon } from './AccountIcon';
 
-/* State lives in useSessions, not here: the security-review banner acts on the same devices, and
-   two copies could disagree about which are still signed in. */
-export function SessionList({
-  sessions: store,
-  mountedAt,
-  timeAgo,
-  exactTime,
-}: {
+interface SessionListProps {
   sessions: Sessions;
   /** Stamped once by the page, so "added in the last day" does not change mid-render. */
   mountedAt: number;
   timeAgo: (iso: string) => string;
   exactTime: (iso: string) => string;
-}): ReactNode {
-  const {
-    list: sessions,
-    error: sessionError,
-    refreshing: refreshingSessions,
-    justRefreshed: sessionsRefreshed,
-    revokingId,
-    revokingOthers,
-    expandedId: expandedSessionId,
-    renamingId: renamingSessionId,
-    nameDraft: sessionNameDraft,
-    savingName: savingSessionName,
-    setExpandedId: setExpandedSessionId,
-    setNameDraft: setSessionNameDraft,
-    revoke,
-    revokeOthers,
-    beginRename: beginSessionRename,
-    rename,
-  } = store;
-  const cancelRename = store.cancelRename;
-  const refreshSessions = store.refresh;
-  const renameSession = (event: FormEvent, id: string): Promise<void> => rename(event, id);
-  const section = useRef<HTMLElement>(null);
-  const lastRename = useRef<string | null>(null);
-  useReturnFocus(Boolean(renamingSessionId), () =>
-    [...(section.current?.querySelectorAll<HTMLButtonElement>('[data-rename-session]') ?? [])].find(
-      (button) => button.dataset.renameSession === lastRename.current,
-    ),
-  );
+}
 
+export function SessionList({
+  sessions,
+  mountedAt,
+  timeAgo,
+  exactTime,
+}: SessionListProps): ReactNode {
+  const { list, error, refreshing, justRefreshed, revokingOthers, savingName } = sessions;
   return (
-    <section
-      ref={section}
-      id="active-sessions"
-      aria-label="Active sessions"
-      className="hub-section"
-    >
+    <section id="active-sessions" aria-label="Active sessions" className="hub-section">
       <div className="hub-section-top">
         <h2>Active devices</h2>
-        <div className="hub-device-tools">
-          <button
-            type="button"
-            onClick={() => void refreshSessions(true)}
-            disabled={refreshingSessions}
-            className="text-xs font-medium text-muted hover:text-accent hover:underline disabled:cursor-default disabled:opacity-60"
-          >
-            {refreshingSessions ? 'Refreshing…' : sessionsRefreshed ? 'Up to date' : 'Refresh'}
-          </button>
-          {sessions && sessions.length > 1 && (
-            <button
-              type="button"
-              onClick={() => void revokeOthers()}
-              disabled={revokingOthers || savingSessionName}
-              className="cursor-pointer text-xs font-medium text-accent hover:underline disabled:opacity-60"
-            >
-              {revokingOthers ? 'Signing out…' : 'Sign out everywhere else'}
-            </button>
-          )}
-        </div>
+        <button
+          type="button"
+          onClick={() => void sessions.refresh(true)}
+          disabled={refreshing}
+          className="hub-device-refresh"
+        >
+          <AccountIcon kind="refresh" />
+          {refreshing ? 'Refreshing…' : justRefreshed ? 'Up to date' : 'Refresh'}
+        </button>
       </div>
-      {((sessions === null && !sessionError) || refreshingSessions) && (
+      {((list === null && !error) || refreshing) && (
         <p role="status" className="mt-3 text-xs text-muted">
           {reassurance('sessions')}
         </p>
       )}
-      <ul className="mt-3 space-y-2">
-        {sessions === null && !sessionError ? (
+      <ul className="hub-device-list">
+        {list === null && !error ? (
           <>
             <li>
               <Skeleton className="h-14 w-full" />
@@ -95,169 +52,193 @@ export function SessionList({
               <Skeleton className="h-14 w-full" />
             </li>
           </>
-        ) : sessions?.length === 0 ? (
+        ) : list?.length === 0 ? (
           <li className="text-sm text-muted">No active sessions.</li>
         ) : (
-          sessions?.map((s) => {
-            const expanded = expandedSessionId === s.id;
-            const horizon = sessionHorizon(s.createdAt, s.expiresAt);
+          list?.map((session) => {
+            const expanded = sessions.expandedId === session.id;
+            const horizon = sessionHorizon(session.createdAt, session.expiresAt);
             const recentlyAdded =
-              !s.current && mountedAt - new Date(s.createdAt).getTime() < 24 * 60 * 60 * 1000;
+              !session.current &&
+              mountedAt - new Date(session.createdAt).getTime() < 24 * 60 * 60 * 1000;
             return (
-              <li key={s.id} className="hub-device">
-                <div className="flex items-center justify-between gap-4">
-                  <button
-                    type="button"
-                    disabled={savingSessionName}
-                    onClick={() => setExpandedSessionId(expanded ? null : s.id)}
-                    aria-expanded={expanded}
-                    className="hub-device-trigger"
-                  >
+              <li key={session.id} className="hub-device">
+                <button
+                  type="button"
+                  disabled={savingName}
+                  onClick={() => sessions.setExpandedId(expanded ? null : session.id)}
+                  aria-expanded={expanded}
+                  className="hub-device-trigger"
+                >
+                  <span className="hub-device-icon">
                     <AccountIcon
-                      kind={/iphone|ipad|ios|android/i.test(s.device ?? '') ? 'phone' : 'monitor'}
+                      kind={
+                        /iphone|ipad|ios|android/i.test(session.device ?? '') ? 'phone' : 'monitor'
+                      }
                     />
-                    <span className="min-w-0 flex-1">
-                      <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
-                        <span className="break-words text-sm font-medium text-ink">
-                          {s.device ?? 'Unknown device'}
-                        </span>
-                        {s.current && (
-                          <span className="shrink-0 text-xs text-pos">this device</span>
-                        )}
-                        {recentlyAdded && <span className="shrink-0 text-xs text-accent">new</span>}
-                        {horizon.tone === 'soon' && (
-                          <span className="shrink-0 text-xs text-neg">expires soon</span>
-                        )}
+                  </span>
+                  <span className="min-w-0 flex-1">
+                    <span className="hub-device-name">
+                      <span className="break-words text-sm font-medium text-ink">
+                        {session.device ?? 'Unknown device'}
                       </span>
-                      <span className="mt-1 block text-xs text-muted">
-                        {[s.location, timeAgo(s.lastSeenAt)].filter(Boolean).join(' · ')} ·{' '}
-                        {expanded ? 'hide details' : 'details'}
-                      </span>
+                      {session.current && <span className="hub-device-current">This device</span>}
+                      {recentlyAdded && <span className="shrink-0 text-xs text-accent">new</span>}
+                      {horizon.tone === 'soon' && (
+                        <span className="shrink-0 text-xs text-neg">expires soon</span>
+                      )}
                     </span>
-                    <AccountIcon kind="chevron" />
-                  </button>
-                  {!s.current && (
-                    <button
-                      type="button"
-                      onClick={() => void revoke(s.id)}
-                      disabled={revokingId === s.id || savingSessionName}
-                      className="shrink-0 cursor-pointer rounded-lg border border-line px-3 py-2 text-sm text-muted transition hover:text-ink disabled:opacity-60"
-                    >
-                      {revokingId === s.id ? 'Signing out…' : 'Sign out'}
-                    </button>
-                  )}
-                </div>
+                    <span className="mt-1 block text-xs text-muted">
+                      {[session.location, timeAgo(session.lastSeenAt)].filter(Boolean).join(' · ')}
+                    </span>
+                  </span>
+                  <AccountIcon kind="chevron" />
+                </button>
                 {expanded && (
-                  <div className="mt-3 border-t border-line pt-3">
-                    <dl className="grid grid-cols-2 gap-4 text-xs">
-                      <div>
-                        <dt className="text-muted">First signed in</dt>
-                        <dd className="mt-0.5 font-medium text-ink">{exactTime(s.createdAt)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted">Last active</dt>
-                        <dd className="mt-0.5 font-medium text-ink">{exactTime(s.lastSeenAt)}</dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted">Approximate location</dt>
-                        <dd className="mt-0.5 font-medium text-ink">
-                          {s.location ?? 'Not available'}
-                        </dd>
-                      </div>
-                      <div>
-                        <dt className="text-muted">Session lifetime</dt>
-                        <dd
-                          className={`mt-0.5 font-medium ${
-                            horizon.tone === 'soon' ? 'text-neg' : 'text-ink'
-                          }`}
-                        >
-                          {horizon.label}
-                        </dd>
-                      </div>
-                    </dl>
-                    <div className="mt-3">
-                      <div className="mb-1 flex items-center justify-between gap-3 text-[10px] text-muted">
-                        <span>session time remaining</span>
-                        <span className="tnum">{horizon.percentRemaining}%</span>
-                      </div>
-                      <div
-                        className="h-1.5 overflow-hidden rounded-full bg-line"
-                        role="progressbar"
-                        aria-label={`${s.device ?? 'This session'} lifetime remaining`}
-                        aria-valuemin={0}
-                        aria-valuemax={100}
-                        aria-valuenow={horizon.percentRemaining}
-                      >
-                        <div
-                          className={`h-full rounded-full transition-[width] ${
-                            horizon.tone === 'soon' ? 'bg-neg' : 'bg-accent'
-                          }`}
-                          style={{ width: `${horizon.percentRemaining}%` }}
-                        />
-                      </div>
-                    </div>
-                    {renamingSessionId === s.id ? (
-                      <form
-                        onSubmit={(event) => void renameSession(event, s.id)}
-                        className="mt-3 flex flex-col gap-2 rounded-lg border border-line bg-canvas/50 p-3 sm:flex-row sm:items-end"
-                      >
-                        <label className="min-w-0 flex-1 text-xs font-medium text-muted">
-                          Device name
-                          <input
-                            autoFocus
-                            maxLength={40}
-                            value={sessionNameDraft}
-                            onChange={(event) => setSessionNameDraft(event.target.value)}
-                            placeholder="Personal MacBook"
-                            className={`${inputClass} mt-1 py-2`}
-                          />
-                        </label>
-                        <div className="flex gap-2">
-                          <button
-                            type="button"
-                            disabled={savingSessionName}
-                            onClick={() => {
-                              cancelRename();
-                              setSessionNameDraft('');
-                            }}
-                            className="rounded-lg border border-line px-3 py-2 text-xs font-medium text-muted hover:text-ink"
-                          >
-                            Cancel
-                          </button>
-                          <button
-                            type="submit"
-                            disabled={savingSessionName || !sessionNameDraft.trim()}
-                            className="btn-primary rounded-lg px-3 py-2 text-xs font-semibold disabled:opacity-50"
-                          >
-                            {savingSessionName ? 'Saving…' : 'Save name'}
-                          </button>
-                        </div>
-                      </form>
-                    ) : (
-                      <button
-                        type="button"
-                        data-rename-session={s.id}
-                        onClick={() => {
-                          lastRename.current = s.id;
-                          beginSessionRename(s);
-                        }}
-                        className="mt-3 text-xs font-medium text-accent hover:underline"
-                      >
-                        Rename device
-                      </button>
-                    )}
-                  </div>
+                  <DeviceDetails
+                    sessions={sessions}
+                    session={session}
+                    horizon={horizon}
+                    exactTime={exactTime}
+                  />
                 )}
               </li>
             );
           })
         )}
       </ul>
-      {sessionError && (
+      {list && list.length > 1 && (
+        <button
+          type="button"
+          onClick={() => void sessions.revokeOthers()}
+          disabled={revokingOthers || savingName}
+          className="hub-device-revoke-others"
+        >
+          {revokingOthers ? 'Signing out…' : 'Sign out everywhere else'}
+        </button>
+      )}
+      {error && (
         <p role="alert" className="mt-3 text-sm font-medium text-neg">
-          {sessionError}
+          {error}
         </p>
       )}
     </section>
+  );
+}
+
+function DeviceDetails({
+  sessions,
+  session,
+  horizon,
+  exactTime,
+}: {
+  sessions: Sessions;
+  session: SessionInfo;
+  horizon: SessionHorizon;
+  exactTime: (iso: string) => string;
+}): ReactNode {
+  const { savingName, nameDraft } = sessions;
+  const editing = sessions.renamingId === session.id;
+  const revoking = sessions.revokingId === session.id;
+  const renameButton = useRef<HTMLButtonElement>(null);
+  useReturnFocus(editing, () => renameButton.current);
+  return (
+    <div className="hub-device-details">
+      {editing && (
+        <form
+          onSubmit={(event) => void sessions.rename(event, session.id)}
+          className="hub-device-editor"
+        >
+          <label className="min-w-0 font-medium">
+            Device name
+            <input
+              autoFocus
+              maxLength={40}
+              value={nameDraft}
+              onChange={(event) => sessions.setNameDraft(event.target.value)}
+              placeholder="Device name"
+              className={`${inputClass} mt-2 py-2 font-normal`}
+            />
+          </label>
+          <div className="flex gap-2">
+            <button type="button" disabled={savingName} onClick={sessions.cancelRename}>
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={savingName || !nameDraft.trim()}
+              className="btn-primary"
+            >
+              {savingName ? 'Saving…' : 'Save name'}
+            </button>
+          </div>
+        </form>
+      )}
+      <dl>
+        <div>
+          <dt>Last active</dt>
+          <dd>
+            <time dateTime={session.lastSeenAt}>{exactTime(session.lastSeenAt)}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>First sign-in</dt>
+          <dd>
+            <time dateTime={session.createdAt}>{exactTime(session.createdAt)}</time>
+          </dd>
+        </div>
+        <div>
+          <dt>Location (approx.)</dt>
+          <dd>{session.location ?? 'Not available'}</dd>
+        </div>
+      </dl>
+      <div className="hub-device-lifetime">
+        <div className="flex items-center justify-between gap-3">
+          <span className={`font-medium ${horizon.tone === 'soon' ? 'text-neg' : 'text-ink'}`}>
+            {horizon.label}
+          </span>
+          <span className="tnum text-muted">{horizon.percentRemaining}% left</span>
+        </div>
+        <div
+          className="mt-[9px] h-[5px] overflow-hidden rounded-full bg-paper-selected"
+          role="progressbar"
+          aria-label={`${session.device ?? 'This session'} lifetime remaining`}
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={horizon.percentRemaining}
+        >
+          <div
+            className={`h-full rounded-full motion-safe:transition-[width] ${horizon.tone === 'soon' ? 'bg-neg' : 'bg-accent'}`}
+            style={{ width: `${horizon.percentRemaining}%` }}
+          />
+        </div>
+      </div>
+      {(!editing || !session.current) && (
+        <div className="hub-device-actions">
+          {!editing && (
+            <button
+              ref={renameButton}
+              type="button"
+              data-rename-session={session.id}
+              onClick={() => sessions.beginRename(session)}
+            >
+              <AccountIcon kind="edit" />
+              Rename device
+            </button>
+          )}
+          {!session.current && (
+            <button
+              type="button"
+              onClick={() => void sessions.revoke(session.id)}
+              disabled={revoking || savingName}
+              className="hub-device-revoke"
+            >
+              <AccountIcon kind="logout" />
+              {revoking ? 'Signing out…' : 'Sign out'}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
   );
 }

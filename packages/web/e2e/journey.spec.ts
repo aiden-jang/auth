@@ -41,9 +41,9 @@ test('register, verify by the emailed link, sign out and back in', async ({ page
   await expect(page.getByText('unverified')).toBeVisible();
 
   await page.goto(await linkEmailedTo(email, '/verify-email'));
-  await expect(page.getByText('Your email is verified. Nothing else to do.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
 
-  await page.goto('/account');
+  await page.getByRole('link', { name: 'Go to your account', exact: true }).click();
   await selectAccountSection(page, 'Profile');
   await expect(page.getByText('verified', { exact: true })).toBeVisible();
 
@@ -89,7 +89,13 @@ test('a wrong password says so and signs nobody in', async ({ page }) => {
 /* A link somebody re-clicked a week later has to say so, not sit on "Confirming...". */
 test('a spent or bogus verification link fails plainly', async ({ page }) => {
   await page.goto('/verify-email?token=nothing-like-a-real-token');
-  await expect(page.getByText('That verification link is invalid or expired.')).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Link expired or invalid', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Go to your account', exact: true })).toHaveAttribute(
+    'href',
+    '/account',
+  );
 });
 
 /* Every test runs in a fresh context, so this is the never-held-a-passkey case. */

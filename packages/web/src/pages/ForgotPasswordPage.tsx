@@ -9,6 +9,7 @@ import {
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { authApi } from '../lib/api';
 import { AuthCard, buttonClass, inputClass, labelClass } from '../components/AuthCard';
+import { AccountIcon } from '../components/AccountIcon';
 import { Turnstile, turnstileEnabled } from '../components/Turnstile';
 import { EmailSuggestion } from '../components/EmailSuggestion';
 import { returnAppFor } from '../lib/returnTo';
@@ -20,16 +21,17 @@ export function ForgotPasswordPage(): ReactNode {
   const location = useLocation();
   const returnTo = params.get('return_to');
   const returnApp = returnAppFor(returnTo);
+  const loginHref = returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : '/login';
   const carriedEmail = (location.state as { email?: unknown } | null)?.email;
   const [email, setEmail] = useState(typeof carriedEmail === 'string' ? carriedEmail : '');
   const [turnstileToken, setTurnstileToken] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [sentTo, setSentTo] = useState<string | null>(null);
-  const confirmation = useRef<HTMLParagraphElement>(null);
+  const [resent, setResent] = useState(false);
+  const confirmation = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
     if (sentTo) confirmation.current?.focus();
-  }, [sentTo]);
-  const [resent, setResent] = useState(false);
+  }, [sentTo, resent]);
   const [loading, setLoading] = useState(false);
   const inbox = sentTo ? inboxFor(sentTo) : null;
   const [resendIn, setResendIn] = useState(0);
@@ -84,10 +86,18 @@ export function ForgotPasswordPage(): ReactNode {
 
   return (
     <AuthCard
-      title="Reset your password"
-      subtitle="We'll email you a link to choose a new one."
-      returnApp={returnApp}
+      title={sentTo ? (resent ? 'New link requested' : 'Check your inbox') : 'Reset your password'}
+      subtitle={sentTo ? undefined : "We'll email you a link to choose a new one."}
+      returnApp={sentTo ? null : returnApp}
       artwork="mail"
+      outcome={sentTo ? 'sent' : undefined}
+      footer={
+        sentTo && (
+          <Link to={loginHref} state={{ email: sentTo }}>
+            <AccountIcon kind="back" /> Back to sign in
+          </Link>
+        )
+      }
     >
       {error && (
         <p
@@ -98,64 +108,61 @@ export function ForgotPasswordPage(): ReactNode {
         </p>
       )}
       {sentTo ? (
-        <div className="space-y-4">
-          <p
-            ref={confirmation}
-            tabIndex={-1}
-            className="rounded-xl border border-pos/30 bg-pos/10 px-4 py-3 text-sm text-pos"
-            role="status"
-          >
-            {resent ? 'Another reset link was requested. ' : ''}
-            If an account exists for <span className="font-medium">{sentTo}</span>, check that
-            inbox. The link expires in an hour.
-          </p>
+        <>
+          <div ref={confirmation} tabIndex={-1} role="status">
+            <p className="outcome-message">
+              {resent
+                ? 'If an account exists for this address, use the link in the latest email.'
+                : 'If an account exists for this address, you’ll receive a password reset link.'}
+            </p>
+            <div className="address-line">
+              <AccountIcon kind="mail" />
+              <b>{sentTo}</b>
+              <button
+                type="button"
+                aria-label="Change email"
+                disabled={loading}
+                onClick={() => {
+                  setError(null);
+                  setSentTo(null);
+                  setResent(false);
+                }}
+              >
+                Change
+              </button>
+            </div>
+            <p className="expiry-line">
+              <AccountIcon kind="clock" /> The link expires in 1 hour.
+            </p>
+          </div>
           {inbox && (
             <a
               href={inbox.href}
               target="_blank"
               aria-describedby="external-link-hint"
               rel="noopener noreferrer"
-              className={`${buttonClass} flex items-center justify-center gap-2 text-center no-underline`}
+              className={`${buttonClass} mt-6 flex items-center justify-center gap-2 text-center no-underline`}
             >
               {inbox.label} <span aria-hidden>↗</span>
             </a>
           )}
           {resendIn === 0 && <Turnstile onToken={setTurnstileToken} resetSignal={resetSignal} />}
-          <div className="flex flex-wrap gap-x-4 gap-y-2 text-sm">
+          <div className="resend">
             <button
               type="button"
               onClick={() => void resend()}
               disabled={loading || resendIn > 0 || (turnstileEnabled && !turnstileToken)}
-              className="font-medium text-accent hover:underline disabled:cursor-default disabled:text-muted disabled:no-underline"
             >
               {loading
                 ? 'Sending another…'
                 : resendIn > 0
-                  ? `Send another in ${resendIn}s`
+                  ? `Send another link in ${resendIn}s`
                   : turnstileEnabled && !turnstileToken
                     ? 'Complete the check to resend'
                     : 'Send another link'}
             </button>
-            <button
-              type="button"
-              disabled={loading}
-              onClick={() => {
-                setSentTo(null);
-                setResent(false);
-              }}
-              className="font-medium text-muted hover:text-ink hover:underline"
-            >
-              Change email
-            </button>
-            <Link
-              to={returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : '/login'}
-              state={{ email: sentTo }}
-              className="font-medium text-muted hover:text-ink hover:underline"
-            >
-              Back to login
-            </Link>
           </div>
-        </div>
+        </>
       ) : (
         <form onSubmit={(e) => void onSubmit(e)} className="space-y-3.5">
           <div>
@@ -193,11 +200,7 @@ export function ForgotPasswordPage(): ReactNode {
             </p>
           )}
           <p className="text-sm text-muted">
-            <Link
-              to={returnTo ? `/login?return_to=${encodeURIComponent(returnTo)}` : '/login'}
-              state={{ email }}
-              className="text-accent hover:underline"
-            >
+            <Link to={loginHref} state={{ email }} className="text-accent hover:underline">
               Back to login
             </Link>
           </p>

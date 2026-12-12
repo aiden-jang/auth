@@ -29,11 +29,38 @@ async function askForReset(page: Page, email: string): Promise<void> {
   await page.goto('/forgot-password');
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByRole('button', { name: 'Send reset link' }).click();
-  // Wait for the confirmation itself, not `role="status"`: the reassurance line under the form
-  // carries that role too, so it resolves while the request is still in flight and a caller can
-  // read "Sending..." as though it were the answer.
-  await expect(page.getByText('check that inbox')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your inbox', exact: true })).toBeVisible();
+  await expect(page.getByRole('status')).toContainText(email);
 }
+
+test('resend waits for the countdown, keeps the submitted address and allows correction', async ({
+  page,
+}) => {
+  const address = 'example@gmail.com';
+  const requests: string[] = [];
+  await page.clock.install();
+  await page.route('**/auth/forgot-password', (route) => {
+    requests.push(route.request().postDataJSON().email);
+    return route.fulfill({ json: { ok: true } });
+  });
+  await askForReset(page, address);
+  await expect(page.getByRole('link', { name: 'Open Gmail' })).toHaveAttribute(
+    'href',
+    'https://mail.google.com/',
+  );
+  const countdown = page.getByRole('button', { name: /^Send another link in [0-9]+s$/ });
+  await expect(countdown).toBeDisabled();
+  await page.clock.runFor(31_000);
+  await page.getByRole('button', { name: 'Send another link', exact: true }).click();
+  await expect(
+    page.getByRole('heading', { name: 'New link requested', exact: true }),
+  ).toBeVisible();
+  await expect(countdown).toBeDisabled();
+  expect(requests).toEqual([address, address]);
+  await page.getByRole('button', { name: 'Change email', exact: true }).click();
+  await expect(page.getByLabel('Email', { exact: true })).toHaveValue(address);
+  await expect(page.getByRole('link', { name: 'Open Gmail' })).toHaveCount(0);
+});
 
 test('reset a forgotten password and sign in with the new one', async ({ page }) => {
   const email = await register(page);
@@ -46,12 +73,13 @@ test('reset a forgotten password and sign in with the new one', async ({ page })
   await page.getByLabel('Confirm new password').fill(next);
   await page.getByRole('button', { name: 'Set new password' }).click();
 
-  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Password updated', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await openEmailSignIn(page);
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(next);
   await page.getByRole('button', { name: 'Log in' }).click();
-  await expect(page.getByRole('heading', { name: 'Your apps' })).toBeVisible();
+  await expect(page.locator('.hub-identity').getByText(email, { exact: true })).toBeVisible();
 });
 
 /* The old password has to stop working, or a reset does not recover an account somebody else knows
@@ -66,7 +94,8 @@ test('the old password stops working once it has been reset', async ({ page }) =
   await page.getByLabel('Confirm new password').fill(next);
   await page.getByRole('button', { name: 'Set new password' }).click();
 
-  await page.goto('/login');
+  await expect(page.getByRole('heading', { name: 'Password updated', exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Sign in', exact: true }).click();
   await openEmailSignIn(page);
   await page.getByLabel('Email', { exact: true }).fill(email);
   await page.getByLabel('Password', { exact: true }).fill(password);
@@ -87,7 +116,7 @@ test('a reset link cannot be used twice', async ({ page }) => {
   await page.getByLabel('New password', { exact: true }).fill('first new passphrase');
   await page.getByLabel('Confirm new password').fill('first new passphrase');
   await page.getByRole('button', { name: 'Set new password' }).click();
-  await expect(page.getByRole('button', { name: 'Set new password' })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Password updated', exact: true })).toBeVisible();
 
   await page.goto(link);
   await page.getByLabel('New password', { exact: true }).fill('second new passphrase');
@@ -104,10 +133,11 @@ test('says the same thing whether or not the address has an account', async ({ p
   const real = await register(page);
   const unknown = `nobody-${Date.now()}@test.dev`;
 
-  // The page echoes the address back, so that one span differs by construction. Mask it and
-  // compare the wording around it, which is the part that must not reveal whether the account
-  // exists. Comparing raw text passed for years by catching both pages mid-request instead.
-  const wording = (text: string, email: string) => text.replaceAll(email, '{address}');
+  // Compare the complete response once the request settles. Ignore only the address and running timer.
+  const wording = (text: string, email: string) =>
+    text
+      .replaceAll(email, '{address}')
+      .replace(/Send another link in \d+s/, 'Send another link in {time}');
 
   await askForReset(page, real);
   const forKnown = wording(await page.locator('main').innerText(), real);

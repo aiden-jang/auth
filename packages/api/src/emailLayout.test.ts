@@ -125,6 +125,26 @@ describe('the action', () => {
     expect(basic().html).toContain('If the button does not work, paste this into your browser');
   });
 
+  it('keeps expiry and safety advice in both versions of a reset message', () => {
+    const { html, text } = renderEmail({
+      reason: 'password-reset',
+      preheader: 'Reset requested.',
+      heading: 'Choose a password',
+      paragraphs: ['Someone requested a reset.'],
+      action: {
+        label: 'Choose a new password',
+        url: 'https://accounts.test/reset',
+        validity: 'Valid for one hour and one use.',
+      },
+      footnote: ['Ignore this if you did not request it.', 'Do not forward this link.'],
+    });
+    for (const part of [html, text]) {
+      expect(part).toContain('Valid for one hour and one use.');
+      expect(part).toContain('Ignore this if you did not request it.');
+      expect(part).toContain('Do not forward this link.');
+    }
+  });
+
   it('leaves the button out entirely when there is nothing to do', () => {
     const { html } = renderEmail({
       reason: 'sign-in',

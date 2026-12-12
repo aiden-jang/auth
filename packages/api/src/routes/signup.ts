@@ -83,15 +83,13 @@ app.post('/auth/register', async (c) => {
       reason: 'sign-up',
       preheader: 'Confirm this address to finish setting up your aidenjang account.',
       heading: 'Confirm your email',
-      paragraphs: [
-        'Your aidenjang account is made. One tap confirms this is your address, and then it works everywhere I build.',
-      ],
+      paragraphs: ['Confirm this address to finish setting up your aidenjang account.'],
       action: {
         label: 'Confirm my email',
         url: link(c.env, '/verify-email', verifyToken, parsed.data.returnTo),
+        validity: 'This link lasts 24 hours.',
       },
-      footnote:
-        'This link lasts 24 hours. If you did not create an account, ignore this and nothing happens.',
+      footnote: 'If you did not create an account, ignore this and nothing happens.',
       app: returnAppName(parsed.data.returnTo),
     }),
   });
@@ -201,8 +199,11 @@ app.post('/auth/resend-verification', async (c) => {
       preheader: 'Confirm this address for your aidenjang account.',
       heading: 'Confirm your email',
       paragraphs: ['Here is a fresh link to confirm your email.'],
-      action: { label: 'Confirm my email', url: link(c.env, '/verify-email', token, returnTo) },
-      footnote: 'This link lasts 24 hours.',
+      action: {
+        label: 'Confirm my email',
+        url: link(c.env, '/verify-email', token, returnTo),
+        validity: 'This link lasts 24 hours.',
+      },
       app: returnAppName(returnTo),
     }),
   });

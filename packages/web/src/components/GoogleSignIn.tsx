@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { AccountIcon } from './AccountIcon';
 import { googleEnabled, googleLoginUrl } from '../lib/api';
 
 /**
@@ -7,10 +8,10 @@ import { googleEnabled, googleLoginUrl } from '../lib/api';
  */
 export function GoogleSignIn({
   returnTo,
-  divider = true,
+  returning = false,
 }: {
   returnTo?: string | null;
-  divider?: boolean;
+  returning?: boolean;
 }): ReactNode {
   if (!googleEnabled) return null;
   return (
@@ -38,8 +39,9 @@ export function GoogleSignIn({
           />
         </svg>
         Continue with Google
+        {returning && <AccountIcon kind="arrow" />}
       </a>
-      {divider && (
+      {!returning && (
         <div className="my-5 flex items-center gap-3 text-xs text-muted">
           <span className="h-px flex-1 bg-line" />
           or use your email

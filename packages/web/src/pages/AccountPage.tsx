@@ -5,7 +5,7 @@ import { AccountNavigation } from '../components/AccountNavigation';
 import { SecurityReview } from '../components/SecurityReview';
 import { useAccountNavigation } from '../lib/useAccountNavigation';
 import { AccountIcon } from '../components/AccountIcon';
-import { Skeleton } from '../components/Skeleton';
+import { AccountPending } from '../components/AccountPending';
 import { AccountProfile } from '../components/AccountProfile';
 import { AppLauncher } from '../components/AppLauncher';
 import { DeleteAccount } from '../components/DeleteAccount';
@@ -32,13 +32,11 @@ function timeAgo(iso: string): string {
 }
 
 function exactTime(iso: string): string {
-  return new Date(iso).toLocaleString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-    hour: 'numeric',
-    minute: '2-digit',
-  });
+  const date = new Date(iso);
+  return [
+    date.toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' }),
+    date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' }),
+  ].join(' · ');
 }
 
 /*
@@ -206,37 +204,16 @@ export function AccountPage(): ReactNode {
     );
   }
 
-  if (loadError && !loading) {
+  if (loading || loadError) {
     return (
-      <AccountShell title="Your account" subtitle="One login for all of aidenjang's apps.">
-        <p role="alert" className="rounded-xl border border-neg/30 bg-neg/10 p-4 text-sm text-neg">
-          {loadError}
-        </p>
-        <button
-          type="button"
-          className="btn-primary mt-4 rounded-xl px-5 py-3 font-semibold"
-          onClick={() => {
-            setLoading(true);
-            setLoadAttempt((attempt) => attempt + 1);
-          }}
-        >
-          Try again
-        </button>
-      </AccountShell>
-    );
-  }
-
-  if (loading) {
-    return (
-      <AccountShell title="Your account" subtitle="One login for all of aidenjang's apps.">
-        <div className="space-y-3" role="status" aria-label="Loading your account">
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="h-16 w-full" />
-          <Skeleton className="mt-6 h-4 w-24" />
-          <Skeleton className="h-4 w-40" />
-        </div>
-      </AccountShell>
+      <AccountPending
+        navigation={navigation}
+        error={loading ? null : loadError}
+        onRetry={() => {
+          setLoading(true);
+          setLoadAttempt((attempt) => attempt + 1);
+        }}
+      />
     );
   }
   if (!user) return null;

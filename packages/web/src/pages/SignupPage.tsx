@@ -2,7 +2,7 @@ import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } fro
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { authApi } from '../lib/api';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
-import { AuthCard, buttonClass, inputClass, labelClass } from '../components/AuthCard';
+import { AuthCard, buttonClass, inputClass } from '../components/AuthCard';
 import { PasswordInput } from '../components/PasswordInput';
 import { PasswordStrength } from '../components/PasswordStrength';
 import { Turnstile, turnstileEnabled } from '../components/Turnstile';
@@ -10,6 +10,26 @@ import { useTurnstile } from '../lib/useTurnstile';
 import { GoogleSignIn } from '../components/GoogleSignIn';
 import { EmailSuggestion } from '../components/EmailSuggestion';
 import { reassurance } from '../lib/reassurance';
+
+function ConfirmationIssue({ id, children }: { id: string; children: ReactNode }): ReactNode {
+  return (
+    <p id={id} role="alert" className="create-issue">
+      <svg
+        width="16"
+        height="16"
+        viewBox="0 0 20 20"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="1.5"
+        aria-hidden
+      >
+        <circle cx="10" cy="10" r="7.5" />
+        <path strokeLinecap="round" d="M10 6.5V11m0 2.6v.1" />
+      </svg>
+      {children}
+    </p>
+  );
+}
 
 export function SignupPage(): ReactNode {
   const [params] = useSearchParams();
@@ -22,6 +42,8 @@ export function SignupPage(): ReactNode {
   const [confirmEmail, setConfirmEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  const [checkEmail, setCheckEmail] = useState(false);
+  const [checkPassword, setCheckPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
   const turnstile = useTurnstile();
@@ -31,19 +53,21 @@ export function SignupPage(): ReactNode {
   const withReturn = (p: string) =>
     returnTo ? `${p}?return_to=${encodeURIComponent(returnTo)}` : p;
 
-  async function onSubmit(e: FormEvent): Promise<void> {
+  const sameEmail = email.trim().toLowerCase() === confirmEmail.trim().toLowerCase();
+  const emailIssue = checkEmail && !!confirmEmail && !sameEmail;
+  const passwordIssue = checkPassword && !!confirmPassword && password !== confirmPassword;
+
+  async function onSubmit(e: FormEvent<HTMLFormElement>): Promise<void> {
     e.preventDefault();
     if (signupRequest.current) return;
-    // Confirm the two emails match before hitting the server, so a typo in
-    // the address they will need for verification and password resets gets
-    // caught here. Compared trimmed + lowercased, the same way the backend
-    // normalizes email.
-    if (email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase()) {
-      setError('Those emails do not match. Check for a typo.');
+    if (!sameEmail) {
+      setCheckEmail(true);
+      e.currentTarget.querySelector<HTMLInputElement>('#confirm-email')?.focus();
       return;
     }
     if (password !== confirmPassword) {
-      setError('Those passwords do not match.');
+      setCheckPassword(true);
+      e.currentTarget.querySelector<HTMLInputElement>('#confirm-password')?.focus();
       return;
     }
     const request = new AbortController();
@@ -73,11 +97,12 @@ export function SignupPage(): ReactNode {
 
   return (
     <AuthCard
+      bodyClassName="create-main"
       title="Create your account"
       subtitle={
         returnApp
           ? 'Create your account, then head straight back.'
-          : "One account for all of aidenjang's apps."
+          : 'One account for all of aidenjang’s apps.'
       }
       returnApp={returnApp}
       header={
@@ -102,11 +127,9 @@ export function SignupPage(): ReactNode {
       }
     >
       <GoogleSignIn returnTo={returnTo} />
-      <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-        <div>
-          <label htmlFor="name" className={labelClass}>
-            Name
-          </label>
+      <form onSubmit={(e) => void onSubmit(e)}>
+        <div className="create-entry">
+          <label htmlFor="name">Name</label>
           <input
             id="name"
             name="name"
@@ -125,115 +148,133 @@ export function SignupPage(): ReactNode {
           />
         </div>
 
-        <div>
-          <label htmlFor="email" className={labelClass}>
-            Email
-          </label>
-          <input
-            id="email"
-            name="email"
-            className={inputClass}
-            type="email"
-            autoComplete="email"
-            inputMode="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="you@example.com"
-            value={email}
-            onChange={(e) => {
-              setEmail(e.target.value);
-              setError(null);
-            }}
-            required
-          />
+        <fieldset>
+          <legend className="sr-only">Email and confirmation</legend>
+          <div className="create-pair">
+            <div className="create-entry">
+              <label htmlFor="email">Email</label>
+              <input
+                id="email"
+                name="email"
+                className={inputClass}
+                type="email"
+                autoComplete="email"
+                inputMode="email"
+                autoCapitalize="none"
+                autoCorrect="off"
+                spellCheck={false}
+                placeholder="you@example.com"
+                value={email}
+                onChange={(e) => {
+                  setEmail(e.target.value);
+                  setCheckEmail(false);
+                  setError(null);
+                }}
+                onBlur={() => setCheckEmail(true)}
+                required
+              />
+            </div>
+            <div>
+              <div className="create-entry">
+                <label htmlFor="confirm-email">Confirm email</label>
+                <input
+                  id="confirm-email"
+                  name="confirm-email"
+                  className={inputClass}
+                  type="email"
+                  autoComplete="off"
+                  inputMode="email"
+                  autoCapitalize="none"
+                  autoCorrect="off"
+                  spellCheck={false}
+                  placeholder="Re-enter email"
+                  value={confirmEmail}
+                  aria-invalid={emailIssue || undefined}
+                  aria-describedby={emailIssue ? 'confirm-issue' : undefined}
+                  onChange={(e) => {
+                    setConfirmEmail(e.target.value);
+                    setCheckEmail(false);
+                    setError(null);
+                  }}
+                  onBlur={() => setCheckEmail(true)}
+                  required
+                />
+              </div>
+              {emailIssue && (
+                <ConfirmationIssue id="confirm-issue">
+                  Enter the same email in both fields.
+                </ConfirmationIssue>
+              )}
+            </div>
+          </div>
           <EmailSuggestion
             value={email}
             onAccept={(value) => {
-              // If the confirmation already mirrored the typo, correct both fields together so a
-              // helpful fix does not immediately turn into a confusing mismatch warning.
-              setConfirmEmail((current) =>
-                current.trim().toLowerCase() === email.trim().toLowerCase() ? value : current,
-              );
+              if (sameEmail) setConfirmEmail(value);
               setEmail(value);
               setError(null);
             }}
           />
-        </div>
+        </fieldset>
 
-        <div>
-          <label htmlFor="confirm-email" className={labelClass}>
-            Confirm email
-          </label>
-          <input
-            id="confirm-email"
-            name="confirm-email"
-            className={inputClass}
-            type="email"
-            autoComplete="off"
-            inputMode="email"
-            autoCapitalize="none"
-            autoCorrect="off"
-            spellCheck={false}
-            placeholder="you@example.com"
-            value={confirmEmail}
-            onChange={(e) => {
-              setConfirmEmail(e.target.value);
-              setError(null);
-            }}
-            required
-          />
-          {confirmEmail && email.trim().toLowerCase() !== confirmEmail.trim().toLowerCase() && (
-            <p className="mt-1 text-xs text-neg">Emails do not match.</p>
-          )}
-        </div>
-
-        <div>
-          <label htmlFor="password" className={labelClass}>
-            Password
-          </label>
-          <PasswordInput
-            id="password"
-            name="password"
-            autoComplete="new-password"
-            placeholder="8+ characters"
-            value={password}
-            onChange={(value) => {
-              setPassword(value);
-              setError(null);
-            }}
-            required
-            minLength={8}
-          />
+        <fieldset className="create-passwords">
+          <legend className="sr-only">Password and confirmation</legend>
+          <div className="create-pair">
+            <div className="create-entry" onBlur={() => setCheckPassword(true)}>
+              <div className="create-label">
+                <label htmlFor="password">Password</label>
+                <span id="password-hint">8+ characters</span>
+              </div>
+              <PasswordInput
+                id="password"
+                name="password"
+                autoComplete="new-password"
+                placeholder="Create a password"
+                value={password}
+                describedBy="password-hint"
+                onChange={(value) => {
+                  setPassword(value);
+                  setCheckPassword(false);
+                  setError(null);
+                }}
+                required
+                minLength={8}
+              />
+            </div>
+            <div>
+              <div className="create-entry" onBlur={() => setCheckPassword(true)}>
+                <label htmlFor="confirm-password">Confirm password</label>
+                <PasswordInput
+                  id="confirm-password"
+                  name="confirm-password"
+                  autoComplete="new-password"
+                  placeholder="Re-enter password"
+                  value={confirmPassword}
+                  invalid={passwordIssue || undefined}
+                  describedBy={passwordIssue ? 'confirm-password-issue' : undefined}
+                  onChange={(value) => {
+                    setConfirmPassword(value);
+                    setCheckPassword(false);
+                    setError(null);
+                  }}
+                  required
+                  minLength={8}
+                />
+              </div>
+              {passwordIssue && (
+                <ConfirmationIssue id="confirm-password-issue">
+                  Enter the same password in both fields.
+                </ConfirmationIssue>
+              )}
+              {confirmPassword && password === confirmPassword && (
+                <p className="mt-1 text-xs text-pos" role="status">
+                  Passwords match.
+                </p>
+              )}
+            </div>
+          </div>
           <PasswordStrength value={password} />
-        </div>
-
-        <div>
-          <label htmlFor="confirm-password" className={labelClass}>
-            Confirm password
-          </label>
-          <PasswordInput
-            id="confirm-password"
-            name="confirm-password"
-            autoComplete="new-password"
-            placeholder="Re-enter password"
-            value={confirmPassword}
-            onChange={(value) => {
-              setConfirmPassword(value);
-              setError(null);
-            }}
-            required
-            minLength={8}
-          />
-          {confirmPassword &&
-            (password !== confirmPassword ? (
-              <p className="mt-1 text-xs text-neg">Passwords do not match.</p>
-            ) : (
-              <p className="mt-1 text-xs text-pos" role="status">
-                Passwords match.
-              </p>
-            ))}
-        </div>
+        </fieldset>
 
         {error && (
           <p
@@ -251,6 +292,21 @@ export function SignupPage(): ReactNode {
           disabled={loading || (turnstileEnabled && !turnstile.token)}
         >
           {loading ? 'Creating…' : 'Create account'}
+          {!loading && (
+            <svg
+              width="17"
+              height="17"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="1.7"
+              strokeLinejoin="round"
+              strokeLinecap="round"
+              aria-hidden
+            >
+              <path d="M4 12h16m-6-6 6 6-6 6" />
+            </svg>
+          )}
         </button>
         {loading && (
           <p role="status" className="text-center text-xs text-muted">

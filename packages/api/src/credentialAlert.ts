@@ -74,11 +74,8 @@ export function credentialAlertEmail(
     // The preview line answers the only question that matters before opening it.
     preheader: `${copy.subject}. If that was not you, act now.`,
     heading: copy.subject,
-    paragraphs: [
-      `Someone ${escapeHtml(copy.happened)}.`,
-      `If that was you, there is nothing to do.`,
-      `If it was not, ${escapeHtml(copy.ifNotYou)}`,
-    ],
+    paragraphs: [`Someone ${escapeHtml(copy.happened)}.`],
+    ifNotYou: copy.ifNotYou,
     // Device, place and time are the three things that let somebody recognise their own action, so they
     // get their own labelled block rather than being run together in a sentence.
     facts: [

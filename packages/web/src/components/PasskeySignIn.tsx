@@ -11,7 +11,13 @@ import { AccountIcon } from './AccountIcon';
  *
  * Cancelling shows no error: cancel, no-match and timeout are reported identically.
  */
-export function PasskeySignIn({ returnTo }: { returnTo?: string | null }): ReactNode {
+export function PasskeySignIn({
+  returnTo,
+  returning = false,
+}: {
+  returnTo?: string | null;
+  returning?: boolean;
+}): ReactNode {
   const [offer, setOffer] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +64,7 @@ export function PasskeySignIn({ returnTo }: { returnTo?: string | null }): React
   }
 
   return (
-    <div className="mb-4">
+    <div className={returning ? 'passkey-choice' : 'mb-4'}>
       <button
         type="button"
         onClick={() => void go()}
@@ -66,13 +72,24 @@ export function PasskeySignIn({ returnTo }: { returnTo?: string | null }): React
         className="btn-primary flex w-full items-center justify-center gap-2 rounded-[9px] px-4 py-3 text-sm font-medium transition disabled:opacity-60"
       >
         <AccountIcon kind="key" />
-        {busy ? 'Waiting for your device...' : 'Sign in with a passkey'}
+        {busy ? (
+          'Waiting for your device...'
+        ) : returning ? (
+          <span>
+            Use a passkey<small>Confirm on your device</small>
+          </span>
+        ) : (
+          'Sign in with a passkey'
+        )}
+        {returning && <AccountIcon kind="arrow" />}
       </button>
-      <p role={busy ? 'status' : undefined} className="mt-2 text-center text-xs text-muted">
-        {busy
-          ? reassurance('passkey')
-          : 'No password to type or remember. Your device confirms it is you.'}
-      </p>
+      {(busy || !returning) && (
+        <p role={busy ? 'status' : undefined} className="mt-2 text-center text-xs text-muted">
+          {busy
+            ? reassurance('passkey')
+            : 'No password to type or remember. Your device confirms it is you.'}
+        </p>
+      )}
       {error && (
         <p role="alert" className="mt-2 text-center text-xs text-neg">
           {error}

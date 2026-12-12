@@ -67,6 +67,9 @@ test('a stale device refresh cannot undo a completed sign-out or rename', async 
       await section.getByRole('button', { name: 'Refresh', exact: true }).click();
       await ready;
       if (action === 'sign-out') {
+        const otherDevice = section.getByRole('button', { name: /Other laptop/ });
+        await otherDevice.click();
+        await expect(otherDevice).toHaveAttribute('aria-expanded', 'true');
         await section.getByRole('button', { name: 'Sign out', exact: true }).click();
         await expect(section.getByRole('button', { name: /Other laptop/ })).toBeHidden();
       } else {

@@ -80,19 +80,38 @@ test('an account outage stays recoverable without pretending the session expired
 }) => {
   await account(page);
   let unavailable = true;
-  await page.route('**/auth/me', (route) =>
-    route.fulfill(
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const message = 'Account service is unavailable. Please retry.';
+  await page.route('**/auth/me', async (route) => {
+    await pending;
+    await route.fulfill(
       unavailable
-        ? { status: 503, json: { error: 'UNAVAILABLE' } }
+        ? { status: 503, json: { error: 'UNAVAILABLE', message } }
         : { json: { user, sudoUntil: null } },
-    ),
-  );
-  await page.goto('/account');
-  await expect(page.getByRole('alert')).toContainText(/unavailable|reach|load/i);
-  await expect(page).toHaveURL(/\/account$/);
+    );
+  });
+  const devices = page.getByRole('heading', { level: 1, name: 'Devices', exact: true });
+  const loading = page.getByRole('status', { name: 'Loading your account' });
+  try {
+    await page.goto('/account#active-sessions', { waitUntil: 'domcontentloaded' });
+    await expect(loading).toBeVisible();
+    await expect(devices).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Log out' })).toHaveCount(0);
+  } finally {
+    release();
+  }
+  await expect(page.getByRole('alert')).toContainText(message);
+  await expect(loading).toBeHidden();
+  await expect(devices).toBeVisible();
+  await expect(page).toHaveURL(/\/account#active-sessions$/);
   unavailable = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.locator('.hub-identity').getByText(user.email, { exact: true })).toBeVisible();
+  await expect(page.getByRole('region', { name: 'Active sessions' })).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 test('logout waits for confirmation and offers a retry on failure', async ({ page }) => {
@@ -229,9 +248,11 @@ test('a verification service outage offers retry without declaring the link inva
   );
   await page.goto('/verify-email?token=review-token');
   await expect(page.getByRole('alert')).toContainText(/unavailable|reach|verify/i);
-  await expect(page.getByText('That verification link is invalid or expired.')).toBeHidden();
+  await expect(
+    page.getByRole('heading', { name: 'Link expired or invalid', exact: true }),
+  ).toBeHidden();
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
-  await expect(page.getByText('Your email is verified. Nothing else to do.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
   expect(calls).toBe(2);
 });
 
@@ -248,11 +269,11 @@ test('a reset-request outage preserves the email and does not promise a sent lin
   await page.getByLabel('Email', { exact: true }).fill('person@test.dev');
   await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
   await expect(page.getByRole('alert')).toBeVisible();
-  await expect(page.getByText('check that inbox', { exact: false })).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Check your inbox', exact: true })).toBeHidden();
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('person@test.dev');
   unavailable = false;
   await page.getByRole('button', { name: 'Send reset link', exact: true }).click();
-  await expect(page.getByText('check that inbox', { exact: false })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Check your inbox', exact: true })).toBeVisible();
 });
 
 test('a pending reset keeps the address tied to the request', async ({ page }) => {

@@ -14,12 +14,12 @@ export function AccountShell({
   title: string;
   subtitle?: string;
   action?: ReactNode;
-  navigation?: ReactNode;
+  navigation: ReactNode;
   identity?: ReactNode;
   legal?: boolean;
   children: ReactNode;
 }): ReactNode {
-  const layout = legal ? 'legal-content' : navigation ? 'hub-workspace' : 'hub-content';
+  const layout = legal ? 'legal-content' : 'hub-workspace';
   const Panel = legal ? 'article' : 'div';
   const links = (
     <nav className="hub-pages" aria-label="Main navigation">

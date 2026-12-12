@@ -1,0 +1,131 @@
+.outcome .auth-intro {
+  margin-bottom: 0;
+}
+.outcome .expiry-line svg {
+  width: 16px;
+  height: 16px;
+}
+.outcome + .auth-switch svg {
+  width: 15px;
+  height: 15px;
+}
+.resend button:not(:disabled) {
+  color: var(--color-accent);
+  border-color: currentColor;
+  background: var(--color-card);
+}
+.address-line button:hover,
+.resend button:enabled:hover {
+  text-decoration: underline;
+}
+.outcome {
+  text-align: center;
+  padding-block: 40px 36px;
+}
+.outcome .story-art {
+  margin: 0 auto 22px;
+  display: block;
+}
+.outcome .auth-title {
+  margin: auto;
+  max-width: 340px;
+  letter-spacing: -0.04em;
+}
+.outcome-message {
+  font-size: 15px;
+  line-height: 1.6;
+  margin: 14px auto 0;
+  max-width: 335px;
+  color: var(--color-muted);
+  text-wrap: pretty;
+}
+.outcome .follow-up,
+.resend button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-size: 14px;
+  font-weight: 500;
+  width: 100%;
+  margin-top: 30px;
+  padding: 0 12px;
+  border-radius: 11px;
+  min-height: 52px;
+}
+.outcome .follow-up .app-mark {
+  width: 24px;
+  height: 24px;
+  border-radius: 7px;
+}
+.address-line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  border: 1px solid var(--color-line);
+  border-radius: 12px;
+  background: #f8faff;
+  margin: 26px 0 0;
+  padding: 5px 14px;
+  min-height: 60px;
+  text-align: left;
+}
+
+.address-line svg {
+  color: #54698a;
+}
+.address-line b {
+  font-size: 14px;
+  font-weight: 500;
+  min-width: 0;
+}
+.address-line button {
+  margin-left: auto;
+  color: var(--color-accent);
+  font-size: 13px;
+  min-height: 44px;
+  font-weight: 500;
+}
+.outcome .expiry-line {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  font-size: 13px;
+  margin-top: 19px;
+  color: var(--color-muted);
+}
+.resend button {
+  background: var(--color-tile);
+  border: 1px solid var(--color-line);
+  color: var(--color-muted);
+  margin-top: 24px;
+  border-radius: 10px;
+}
+.outcome + .auth-switch a {
+  gap: 7px;
+  font-weight: 500;
+}
+@media (max-width: 700px) {
+  .outcome {
+    padding-block: 32px 28px;
+  }
+  .outcome .story-art {
+    width: 94px;
+    height: 75px;
+    margin-bottom: 21px;
+  }
+  .outcome-message {
+    font-size: 14px;
+  }
+  .address-line {
+    gap: 9px;
+    padding-inline: 12px;
+  }
+  .address-line b {
+    font-size: 13px;
+  }
+  .outcome .follow-up {
+    margin-top: 26px;
+  }
+}

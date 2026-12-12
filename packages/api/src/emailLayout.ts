@@ -12,15 +12,16 @@ export function escapeHtml(value: string): string {
 }
 
 // Explicit cell backgrounds help email clients that invert light messages.
-const INK = '#1d222a';
-const MUTED = '#566171';
-const LINE = '#d8dfe8';
-const CANVAS = '#eef2f7';
-const ACCENT = '#283e5c';
+const INK = '#202d43';
+const MUTED = '#606e82';
+const LINE = '#e0e6ee';
+const CANVAS = '#f7f9fc';
+const ACCENT = '#2857ce';
 
 interface EmailAction {
   label: string;
   url: string;
+  validity?: string;
 }
 
 /**
@@ -37,7 +38,8 @@ export interface EmailContent {
   /** Already escaped. */
   paragraphs: string[];
   action?: EmailAction;
-  footnote?: string;
+  footnote?: string | string[];
+  ifNotYou?: string;
   facts?: { label: string; value: string }[];
   /**
    * The app they were reaching, named in the footer. The sender stays "aidenjang", so this is the
@@ -62,40 +64,67 @@ function preheaderBlock(preheader: string): string {
   );
 }
 
-/** A bulletproof button: a table, because Outlook ignores padding on an anchor. */
+const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
+const TABLE = '<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%"';
+const SMALL = `font-size:13px;line-height:1.56;color:${MUTED};`;
+const FINE = `font-size:12px;line-height:1.52;color:${MUTED};`;
+
+function row(style: string, html: string): string {
+  return `<tr><td style="font-family:${FONT};${style}">${html}</td></tr>`;
+}
+
+function paragraph(style: string, html: string): string {
+  return `<p style="margin:0;${style}">${html}</p>`;
+}
+
+/** A bulletproof button: a table, because Outlook ignores padding on a link. */
 function actionBlock(action: EmailAction): string {
+  const button =
+    `${TABLE} style="margin:0;"><tr>` +
+    `<td align="center" bgcolor="${ACCENT}" style="border-radius:10px;font-family:${FONT};">` +
+    `<a href="${escapeHtml(action.url)}" style="display:block;padding:15px 16px;border-radius:10px;` +
+    `color:#ffffff;text-decoration:none;font-size:15px;font-weight:600;line-height:20px;">` +
+    `${escapeHtml(action.label)}</a></td></tr></table>`;
   return (
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" style="margin:28px 0;">` +
-    `<tr><td align="center" bgcolor="${ACCENT}" style="border-radius:9999px;">` +
-    `<a href="${escapeHtml(action.url)}" style="display:inline-block;padding:13px 30px;font-family:` +
-    `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif;font-size:15px;` +
-    `font-weight:600;color:#ffffff;text-decoration:none;border-radius:9999px;">` +
-    `${escapeHtml(action.label)}</a>` +
-    `</td></tr></table>`
+    row('padding-top:22px;', button) +
+    (action.validity
+      ? row('padding-top:11px;text-align:center;', paragraph(SMALL, escapeHtml(action.validity)))
+      : '')
   );
 }
 
 function factsBlock(facts: { label: string; value: string }[]): string {
   const rows = facts
-    .map(
-      (fact) =>
-        `<tr>` +
-        `<td style="padding:6px 14px 6px 0;font-size:13px;color:${MUTED};white-space:nowrap;">` +
-        `${escapeHtml(fact.label)}</td>` +
-        `<td style="padding:6px 0;font-size:13px;color:${INK};font-weight:600;">` +
-        `${escapeHtml(fact.value)}</td>` +
-        `</tr>`,
-    )
+    .map((fact, i) => {
+      const divider = i ? `border-top:1px solid ${LINE};` : '';
+      const cell = `font-family:${FONT};font-size:13px;line-height:1.48;padding:10px 0;vertical-align:top;${divider}`;
+      return (
+        `<tr><td style="${cell}color:${MUTED};padding-right:13px;">${escapeHtml(fact.label)}</td>` +
+        `<td align="right" style="${cell}color:${INK};font-weight:500;overflow-wrap:anywhere;">` +
+        `${escapeHtml(fact.value)}</td></tr>`
+      );
+    })
     .join('');
-  return (
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" ` +
-    `style="margin:20px 0;border:1px solid ${LINE};border-radius:12px;padding:6px 16px;width:100%;">` +
-    rows +
-    `</table>`
+  return row(
+    'padding-top:20px;',
+    `${TABLE} style="background:${CANVAS};padding:3px 15px;border-radius:13px;">${rows}</table>`,
   );
 }
 
-const FONT = `-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif`;
+// Always show the destination so the recipient can inspect or copy it.
+function fallbackLink(url: string): string {
+  return row(
+    'padding-top:22px;',
+    paragraph(
+      `${FINE}padding-top:17px;border-top:1px solid ${LINE};`,
+      'If the button does not work, paste this into your browser.',
+    ) +
+      paragraph(
+        `${FINE}margin-top:6px;word-break:normal;word-wrap:break-word;overflow-wrap:anywhere;color:#455771;`,
+        escapeHtml(url),
+      ),
+  );
+}
 
 export function renderEmail(content: EmailContent): RenderedEmail {
   // Built twice, escaped only for the HTML part: the text part must stay literal.
@@ -113,55 +142,76 @@ export function renderEmail(content: EmailContent): RenderedEmail {
         return 'You are getting this as a security notice for the account on this address.';
     }
   };
-  const paragraphs = content.paragraphs
-    .map(
-      (paragraph) =>
-        `<p style="margin:0 0 14px;font-size:15px;line-height:1.6;color:${INK};">${paragraph}</p>`,
-    )
-    .join('');
+  const { action, ifNotYou } = content;
+  const notes =
+    typeof content.footnote === 'string' ? [content.footnote] : (content.footnote ?? []);
+  const reassurance = 'If this was you, there is nothing to do.';
+  const warning = 'If it was not,';
+  const message =
+    row(
+      '',
+      `<h1 style="margin:0;font-size:28px;font-weight:600;line-height:1.18;letter-spacing:-0.042em;color:${INK};">${escapeHtml(content.heading)}</h1>`,
+    ) +
+    content.paragraphs
+      .map((p) =>
+        row('padding-top:13px;', paragraph(`font-size:15px;line-height:1.56;color:${INK};`, p)),
+      )
+      .join('') +
+    (content.facts ? factsBlock(content.facts) : '') +
+    (ifNotYou
+      ? row(
+          'padding-top:18px;',
+          paragraph(SMALL, reassurance) +
+            paragraph(
+              `${SMALL}margin-top:8px;`,
+              `<strong style="font-weight:600;color:${INK};">${warning}</strong> ${escapeHtml(ifNotYou)}`,
+            ),
+        )
+      : '') +
+    (action ? actionBlock(action) : '') +
+    (notes.length
+      ? row(
+          'padding-top:20px;',
+          notes
+            .map((note, i) => paragraph(i ? `${SMALL}margin-top:10px;` : SMALL, escapeHtml(note)))
+            .join(''),
+        )
+      : '') +
+    (action ? fallbackLink(action.url) : '');
+
+  // Stay recognisable when the reader blocks images.
+  const brand =
+    `<span style="font-weight:700;font-size:17px;letter-spacing:-0.04em;color:${INK};">aidenjang</span>` +
+    `<span style="margin-left:13px;padding-left:13px;border-left:1px solid #ccd6e5;color:#495971;font-size:14px;font-weight:400;">Accounts</span>`;
+  const card =
+    `${TABLE} style="background:#ffffff;border:1px solid ${LINE};border-radius:22px;table-layout:fixed;">` +
+    row('padding:6.5%;text-align:left;', `${TABLE}>${message}</table>`) +
+    '</table>';
+  const footer = paragraph(FINE, `${why(escapeHtml(appName))} This mailbox is not monitored.`);
 
   const html =
     `<!doctype html><html lang="en"><head><meta charset="utf-8">` +
     `<meta name="viewport" content="width=device-width,initial-scale=1">` +
     `<meta name="color-scheme" content="light only"><meta name="supported-color-schemes" content="light">` +
     `<title>${escapeHtml(content.heading)}</title></head>` +
-    `<body style="margin:0;padding:0;background:${CANVAS};">` +
+    `<body style="margin:0;background:${CANVAS};padding:0;">` +
     preheaderBlock(content.preheader) +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" ` +
-    `style="background:${CANVAS};padding:32px 16px;">` +
-    `<tr><td align="center">` +
-    `<table role="presentation" cellpadding="0" cellspacing="0" border="0" width="100%" ` +
-    `style="max-width:520px;background:#ffffff;border:1px solid ${LINE};border-top:4px solid #aacbfa;border-radius:16px;">` +
-    `<tr><td style="padding:28px 28px 0;font-family:${FONT};">` +
-    // Text, not an image: it still shows when images are blocked, which is when somebody is deciding
-    // whether to trust the message.
-    `<div style="font-size:13px;font-weight:700;letter-spacing:0.02em;color:${ACCENT};">aidenjang</div>` +
-    `<h1 style="margin:12px 0 16px;font-size:21px;line-height:1.3;font-weight:700;color:${INK};">` +
-    `${escapeHtml(content.heading)}</h1>` +
-    paragraphs +
-    (content.facts ? factsBlock(content.facts) : '') +
-    (content.action ? actionBlock(content.action) : '') +
-    (content.footnote
-      ? `<p style="margin:0 0 8px;font-size:13px;line-height:1.6;color:${MUTED};">${content.footnote}</p>`
-      : '') +
-    `</td></tr>` +
-    `<tr><td style="padding:20px 28px 26px;font-family:${FONT};">` +
-    `<div style="border-top:1px solid ${LINE};padding-top:16px;font-size:12px;line-height:1.6;color:${MUTED};">` +
-    // A button somebody cannot preview is a button somebody should not press.
-    (content.action
-      ? `If the button does not work, paste this into your browser:<br>` +
-        `<span style="word-break:break-all;color:${MUTED};">${escapeHtml(content.action.url)}</span><br><br>`
-      : '') +
-    `${why(escapeHtml(appName))} This mailbox is not monitored.` +
-    `</div></td></tr></table></td></tr></table></body></html>`;
+    `${TABLE} style="background:${CANVAS};padding:34px 16px;"><tr><td align="center">` +
+    `${TABLE} style="max-width:520px;table-layout:fixed;">` +
+    row('padding:0 4px 22px;text-align:left;', brand) +
+    row('', card) +
+    row('padding:19px 6.5% 0;text-align:left;', footer) +
+    '</table></td></tr></table></body></html>';
 
   const text = [
     content.heading,
     '',
     ...content.paragraphs.map(stripTags),
     ...(content.facts ? ['', ...content.facts.map((fact) => `${fact.label}: ${fact.value}`)] : []),
-    ...(content.action ? ['', `${content.action.label}: ${content.action.url}`] : []),
-    ...(content.footnote ? ['', stripTags(content.footnote)] : []),
+    ...(ifNotYou ? ['', reassurance, `${warning} ${ifNotYou}`] : []),
+    ...(action ? ['', `${action.label}: ${action.url}`] : []),
+    ...(action?.validity ? [action.validity] : []),
+    ...(notes.length ? ['', ...notes] : []),
     '',
     '--',
     why(appName),

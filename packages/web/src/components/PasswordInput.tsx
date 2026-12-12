@@ -12,6 +12,8 @@ interface PasswordInputProps {
   required?: boolean;
   autoFocus?: boolean;
   minLength?: number;
+  describedBy?: string | undefined;
+  invalid?: boolean | undefined;
 }
 
 /**
@@ -29,6 +31,8 @@ export function PasswordInput({
   required,
   autoFocus,
   minLength,
+  describedBy,
+  invalid,
 }: PasswordInputProps): ReactNode {
   const inputRef = useRef<HTMLInputElement>(null);
   const [show, setShow] = useState(false);
@@ -61,6 +65,8 @@ export function PasswordInput({
           required={required}
           autoFocus={autoFocus}
           minLength={minLength}
+          aria-describedby={describedBy}
+          aria-invalid={invalid}
         />
         <button
           type="button"

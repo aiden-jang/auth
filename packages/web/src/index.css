@@ -2,6 +2,10 @@
 @import './account.css';
 @import './legal.css';
 @import './auth.css';
+@import './devices.css';
+@import './signup.css';
+@import './recovery.css';
+@import './account-pending.css';
 
 @font-face {
   font-family: 'DM Sans';

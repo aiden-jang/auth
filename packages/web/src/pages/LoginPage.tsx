@@ -11,6 +11,7 @@ import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { authApi } from '../lib/api';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
 import { AuthCard, buttonClass, inputClass, labelClass } from '../components/AuthCard';
+import { AccountIcon } from '../components/AccountIcon';
 import { PasswordInput } from '../components/PasswordInput';
 import { Turnstile, turnstileEnabled } from '../components/Turnstile';
 import { useTurnstile } from '../lib/useTurnstile';
@@ -106,39 +107,55 @@ export function LoginPage(): ReactNode {
     }
   }
 
+  const returning = step === 'methods';
   const passwordForm = (
     <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
-      <div>
-        <label htmlFor="email" className={labelClass}>
-          Email
-        </label>
+      {returning ? (
+        // Keep the username for password managers. Only Switch can change the selected identity.
         <input
-          id="email"
-          name="email"
-          className={inputClass}
+          aria-label="Email"
+          aria-hidden
+          className="sr-only"
           type="email"
-          autoComplete="email webauthn"
-          inputMode="email"
-          autoCapitalize="none"
-          autoCorrect="off"
-          spellCheck={false}
-          placeholder="you@example.com"
+          name="email"
+          autoComplete="username"
           value={email}
-          onChange={(e) => {
-            setEmail(e.target.value);
-            setError(null);
-          }}
-          required
-          autoFocus={step === 'email'}
+          readOnly
+          tabIndex={-1}
         />
-        <EmailSuggestion
-          value={email}
-          onAccept={(value) => {
-            setEmail(value);
-            setError(null);
-          }}
-        />
-      </div>
+      ) : (
+        <div>
+          <label htmlFor="email" className={labelClass}>
+            Email
+          </label>
+          <input
+            id="email"
+            name="email"
+            className={inputClass}
+            type="email"
+            autoComplete="email webauthn"
+            inputMode="email"
+            autoCapitalize="none"
+            autoCorrect="off"
+            spellCheck={false}
+            placeholder="you@example.com"
+            value={email}
+            onChange={(e) => {
+              setEmail(e.target.value);
+              setError(null);
+            }}
+            required
+            autoFocus={step === 'email'}
+          />
+          <EmailSuggestion
+            value={email}
+            onAccept={(value) => {
+              setEmail(value);
+              setError(null);
+            }}
+          />
+        </div>
+      )}
 
       <div>
         <div className="mb-1.5 flex items-baseline justify-between">
@@ -169,7 +186,7 @@ export function LoginPage(): ReactNode {
       <Turnstile onToken={turnstile.setToken} resetSignal={turnstile.resetSignal} />
 
       <button className={buttonClass} disabled={loading || (turnstileEnabled && !turnstile.token)}>
-        {loading ? 'Signing in…' : 'Log in'}
+        {loading ? 'Signing in…' : returning ? 'Sign in' : 'Log in'}
       </button>
       {loading && (
         <p role="status" className="text-center text-xs text-muted">
@@ -188,17 +205,17 @@ export function LoginPage(): ReactNode {
   const heading =
     step === 'choose'
       ? 'Choose your account'
-      : step === 'methods'
+      : returning
         ? 'Welcome back'
         : returnApp
           ? `Continue to ${returnApp.name}`
           : 'Sign in';
   const footer =
-    step === 'choose' || step === 'methods' ? (
+    step === 'choose' ? (
       <button type="button" disabled={loading} onClick={chooseAnotherAccount}>
         Use another account
       </button>
-    ) : (
+    ) : returning ? null : (
       <p>
         New here?{' '}
         <Link to={withReturn('/signup')} state={{ email }}>
@@ -213,9 +230,11 @@ export function LoginPage(): ReactNode {
       subtitle={
         step === 'choose'
           ? 'Remembered only on this device.'
-          : returnApp
-            ? 'Sign in with your aidenjang account.'
-            : greeting
+          : returning
+            ? undefined
+            : returnApp
+              ? 'Sign in with your aidenjang account.'
+              : greeting
       }
       returnApp={returnApp}
       header={
@@ -249,31 +268,54 @@ export function LoginPage(): ReactNode {
             if (!next.length) chooseAnotherAccount();
           }}
         />
-      ) : step === 'methods' ? (
+      ) : returning ? (
         <>
           <div className="chosen-account">
             <span className="account-avatar" aria-hidden>
               {email.slice(0, 2)}
             </span>
-            <strong>{maskEmail(email)}</strong>
+            <div className="saved-identity">
+              <strong>{maskEmail(email)}</strong>
+              <span>Remembered on this device</span>
+            </div>
             <button
               type="button"
               disabled={loading}
+              aria-label="Switch account"
               onClick={() => {
                 setPassword('');
                 setError(null);
                 setStep('choose');
               }}
             >
-              Change
+              Switch <AccountIcon kind="chevron" />
             </button>
           </div>
-          <PasskeySignIn returnTo={returnTo} />
-          <GoogleSignIn returnTo={returnTo} divider={false} />
-          <details className="password-option">
-            <summary>Use your password</summary>
-            {passwordForm}
-          </details>
+          <div className="sign-in-methods">
+            <PasskeySignIn returnTo={returnTo} returning />
+            <GoogleSignIn returnTo={returnTo} returning />
+            <details className="password-option">
+              <summary>
+                <svg
+                  width="19"
+                  height="19"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.65"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden
+                >
+                  <rect x="3.5" y="10" width="17" height="11" rx="1.5" />
+                  <path d="M7 10V7a5 5 0 0 1 10 0v3m-5 5v2" />
+                </svg>
+                <span>Use a password</span>
+                <AccountIcon kind="chevron" />
+              </summary>
+              {passwordForm}
+            </details>
+          </div>
         </>
       ) : (
         <>

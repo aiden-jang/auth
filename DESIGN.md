@@ -213,20 +213,28 @@ and the Google action are at least 50px tall.
 **Fields.** White fields have a control-slate border, with an accent border and soft ring
 on focus. Use a 2px keyboard outline with a 2px offset, inset on section links. Keep password
 visibility, autocomplete, error text, status announcements and the existing challenge.
+Group each signup confirmation with its original field. Check for mismatches on blur or
+submit, associate the correction with the confirmation field and clear it during edits.
 
 **Navigation and identity.** Use pale blue behind the active account section, with
 `aria-current`. Section changes preserve mounted drafts and move focus to the page heading
 when appropriate. Callback and legacy links must reveal the section containing the action
 or error. Remembered-account rows show a masked address and a separate Forget control;
-remembering an address never implies authentication.
+remembering an address never implies authentication. Keep the selected address masked
+when choosing a method. Switching accounts clears the password. While an account loads
+or needs a retry, keep the selected section visible and withhold personal details.
 
 **Recovery and verification.** Keep validated destinations through email links and the
 return to sign-in. Verification offers an explicit Continue to app link instead of an
-automatic redirect. Preserve the policy wording and published update dates.
+automatic redirect. Show the submitted address, expiry and resend wait together. Give
+known and unknown addresses the same response. In transactional email, keep the action,
+expiry when applicable, safety guidance and fallback link readable in plain text too.
+Preserve the policy wording and published update dates.
 
 **Inline forms.** Closing profile, password, device-name and deletion forms returns focus
 to the opening control. Clearing a password or deletion URL flag must keep the relevant
-section selected after reload. Pending saves and deletion retain their form and disable
+section selected after reload. Device details keep rename and sign-out separate, with
+sign-out available only for other devices. Pending saves and deletion retain their form and disable
 controls that would suggest the request can be canceled.
 
 **Motion.** Keep the existing auth entrance (450ms, an 8px rise) and loading feedback.

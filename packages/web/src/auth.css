@@ -317,47 +317,163 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.auth-sheet:has(> .chosen-account) .auth-intro {
+  margin-bottom: 21px;
+}
 .chosen-account {
-  display: flex;
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
   align-items: center;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-bottom: 24px;
-  padding: 10px 12px;
-  border: 1px solid var(--color-line);
-  border-radius: 11px;
+  gap: 12px;
+  margin-bottom: 26px;
+  padding-bottom: 23px;
+  border-bottom: 1px solid var(--color-line);
 }
 .chosen-account .account-avatar {
-  width: 32px;
-  height: 32px;
+  width: 44px;
+  height: 44px;
+  border-radius: 14px;
+  font-size: 14px;
 }
-.chosen-account strong {
-  min-width: 0;
-  overflow-wrap: anywhere;
+.saved-identity {
+  display: grid;
+  gap: 3px;
+  line-height: 1.4;
+}
+.saved-identity strong {
   font-size: 14px;
   font-weight: 500;
 }
-.chosen-account > button {
-  margin-left: auto;
-  min-height: 44px;
-  color: var(--color-accent);
+.saved-identity span {
+  color: var(--color-muted);
   font-size: 12px;
+}
+.chosen-account > button {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 44px;
+  padding-left: 5px;
+  font-weight: 500;
+  font-size: 13px;
+  color: var(--color-accent);
+}
+.chosen-account > button svg {
+  width: 15px;
+  height: 15px;
+}
+.chosen-account > button:hover {
   text-decoration: underline;
   text-underline-offset: 3px;
 }
-.password-option {
-  margin-top: 16px;
+.sign-in-methods {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
 }
-.password-option > summary {
-  min-height: 44px;
-  display: flex;
+.sign-in-methods :is(.passkey-choice button, .auth-google, summary) {
+  display: grid;
+  grid-template-columns: 21px minmax(0, 1fr) 20px;
   align-items: center;
-  color: var(--color-accent);
-  font-size: 13px;
+  gap: 13px;
+  text-align: left;
+  min-height: 56px;
+  padding: 13px 17px;
+  border: 1px solid #c4cfdc;
+  border-radius: 12px;
+  background: var(--color-card);
+  color: var(--color-ink);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+.sign-in-methods :is(.passkey-choice button, .auth-google, summary) > svg {
+  justify-self: center;
+  width: 19px;
+  height: 19px;
+}
+.sign-in-methods .auth-google > svg:first-child {
+  width: 17px;
+  height: 17px;
+}
+.sign-in-methods :is(.auth-google, .passkey-choice button) > svg:last-child {
+  color: var(--color-muted);
+  transform: rotate(45deg) scale(1.12);
+}
+.sign-in-methods:not(:has(.password-option[open])) .passkey-choice button {
+  padding-block: 16px;
+  border-color: var(--color-accent);
+  background: var(--color-accent);
+  color: var(--color-accent-ink);
+  font-size: 15px;
+}
+.sign-in-methods:not(:has(.password-option[open])) .passkey-choice button svg:last-child {
+  color: inherit;
+}
+.passkey-choice small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  margin-top: 1px;
+}
+.sign-in-methods:has(.password-option[open]) .passkey-choice small {
+  display: none;
+}
+.password-option summary {
   cursor: pointer;
+  list-style: none;
+}
+.password-option summary::-webkit-details-marker {
+  display: none;
+}
+.password-option:not([open]) summary svg:last-child {
+  color: var(--color-muted);
 }
 .password-option[open] > summary {
-  margin-bottom: 16px;
+  border-color: var(--color-paper-selected);
+  background: var(--color-paper-selected);
+  color: var(--color-accent);
+  margin-bottom: 20px;
+}
+.password-option[open] > summary svg:last-child {
+  transform: rotate(180deg);
+}
+.password-option label {
+  color: var(--color-ink);
+}
+.password-option form a {
+  color: var(--color-accent);
+  font-weight: 500;
+}
+.password-option form > button {
+  font-size: 15px;
+}
+.sign-in-methods :is(.passkey-choice button, .auth-google, summary):hover {
+  border-color: var(--color-accent);
+}
+@media (max-width: 410px) {
+  .chosen-account {
+    gap: 10px;
+    padding-bottom: 20px;
+    margin-bottom: 22px;
+  }
+  .chosen-account .account-avatar {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+  }
+  .saved-identity span {
+    font-size: 11px;
+  }
+  .saved-identity strong {
+    font-size: 13px;
+  }
+  .auth-sheet:has(> .chosen-account) .auth-intro {
+    margin-bottom: 18px;
+  }
+  .chosen-account > button {
+    font-size: 12px;
+  }
 }
 @media (max-width: 380px) {
   .recent-account-continue {

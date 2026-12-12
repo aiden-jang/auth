@@ -42,9 +42,8 @@ export function signInAlertEmail(
     heading: 'A new device signed in',
     paragraphs: [
       'Someone signed in to your aidenjang account from a device we have not seen recently.',
-      'If this was you, there is nothing to do.',
-      'If it was not, sign that device out and change your password.',
     ],
+    ifNotYou: 'sign that device out and change your password.',
     facts: [
       { label: 'Device', value: meta.device ?? 'Unknown device' },
       { label: 'Location', value: meta.location ?? 'Location unavailable' },

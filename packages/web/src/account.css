@@ -65,13 +65,9 @@
   border-color: var(--color-accent);
   color: var(--color-accent);
 }
-.hub-content,
 .hub-workspace,
 .legal-content {
   padding-block: 36px;
-}
-.hub-workspace,
-.legal-content {
   display: grid;
   grid-template-columns: 200px minmax(0, 1fr);
   gap: 32px;
@@ -320,47 +316,12 @@
   padding: 10px 15px;
   font-weight: 500;
 }
-.hub-section-top,
-.hub-device-tools {
+.hub-section-top {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 16px;
   flex-wrap: wrap;
-}
-.hub-device-tools {
-  gap: 14px;
-}
-.hub-device-tools button {
-  font-size: 12px;
-}
-.hub-device {
-  border: 1px solid var(--color-line);
-  border-radius: 13px;
-  padding: 16px;
-  background: var(--color-field);
-  overflow-wrap: anywhere;
-}
-.hub-device-trigger {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  min-width: 0;
-  flex: 1 1 160px;
-  text-align: left;
-}
-.hub-device > div:first-child {
-  flex-wrap: wrap;
-}
-.hub-device-trigger > .account-icon {
-  color: var(--color-muted);
-}
-.hub-device-trigger > .account-icon:first-child {
-  width: 22px;
-  height: 22px;
-}
-.hub-device-trigger[aria-expanded='true'] > .account-icon:last-child {
-  transform: rotate(180deg);
 }
 .hub-data {
   display: flex;
@@ -548,18 +509,6 @@
   }
   .hub-section-top {
     gap: 8px;
-  }
-  .hub-device {
-    padding: 15px 12px;
-  }
-  .hub-device-trigger {
-    gap: 10px;
-  }
-  .hub-device-tools {
-    gap: 12px;
-  }
-  .hub-device-tools button {
-    font-size: 11px;
   }
   .hub-data {
     align-items: start;

@@ -27,14 +27,17 @@ test('remembered accounts lead to sign-in methods without losing a refused passw
   await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /al•••@example\.test/ }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeFocused();
-  await page.getByText('Use your password', { exact: true }).click();
-  await expect(page.getByLabel('Email', { exact: true })).toHaveValue('alex@example.test');
+  await page.getByText('Use a password', { exact: true }).click();
+  const username = page.locator('input[autocomplete="username"]');
+  await expect(username).toHaveValue('alex@example.test');
+  await expect(username).not.toBeEditable();
+  await expect(page.getByRole('textbox', { name: 'Email' })).toHaveCount(0);
   await page.getByLabel('Password', { exact: true }).fill('a synthetic password');
-  await page.getByRole('button', { name: 'Log in', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign in', exact: true }).click();
   await expect(page.getByRole('alert')).toContainText('Try again shortly.');
   expect(submitted).toMatchObject({ email: 'alex@example.test', password: 'a synthetic password' });
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('a synthetic password');
-  await page.getByRole('button', { name: 'Change', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch account', exact: true }).click();
   await expect(
     page.getByRole('heading', { name: 'Choose your account', exact: true }),
   ).toBeFocused();
@@ -46,6 +49,32 @@ test('remembered accounts lead to sign-in methods without losing a refused passw
   await expect(page.getByLabel('Email', { exact: true })).toHaveValue('');
   await expect(page.getByLabel('Password', { exact: true })).toHaveValue('');
   await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
+test('sign-up waits for blur to flag a mismatch and clears the warning after correction', async ({
+  page,
+}) => {
+  await page.goto('/signup');
+  const address = 'alex@example.test';
+  await page.getByLabel('Email', { exact: true }).fill(address);
+  const confirmation = page.getByLabel('Confirm email', { exact: true });
+  const warning = page.getByRole('alert');
+  await confirmation.fill('alex@exam');
+  await expect(confirmation).toBeFocused();
+  await expect(warning).toHaveCount(0);
+  await expect(confirmation).not.toHaveAttribute('aria-invalid', 'true');
+
+  await confirmation.blur();
+  const message = 'Enter the same email in both fields.';
+  await expect(warning).toHaveText(message);
+  await expect(confirmation).toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmation).toHaveAccessibleDescription(message);
+
+  await confirmation.fill(address);
+  await expect(warning).toHaveCount(0);
+  await confirmation.blur();
+  await expect(confirmation).not.toHaveAttribute('aria-invalid', 'true');
+  await expect(confirmation).toHaveAccessibleDescription('');
 });
 
 test('the destination is visible while unfamiliar return links keep the shared identity', async ({

@@ -1,0 +1,160 @@
+.pending-person {
+  padding-top: 4px;
+  flex: 1;
+  min-height: 41px;
+}
+.skeleton.pending-rule,
+.account-avatar.pending-id,
+.skeleton.pending-logo {
+  background: #e6ebf3;
+  border-radius: 7px;
+  max-width: 100%;
+  flex-shrink: 0;
+}
+.pending-rule + .pending-rule {
+  margin-top: 10px;
+  background: #edf1f7;
+}
+.pending-logo {
+  width: 42px;
+  height: 42px;
+  border-radius: 11px;
+}
+.pending-apps .pending-rule {
+  height: 13px;
+  width: 47%;
+}
+.pending-apps .hub-app-link:nth-child(4n + 2) .pending-rule {
+  width: 60%;
+}
+.pending-apps .hub-app-link:nth-child(4n + 3) .pending-rule {
+  width: 69%;
+}
+.pending-apps .hub-app-link:nth-child(4n + 4) .pending-rule {
+  width: 57%;
+}
+.pending-apps .hub-app-link:nth-child(n) .pending-rule + .pending-rule {
+  height: 9px;
+  width: 81%;
+}
+.pending-apps .hub-app-link:nth-child(3n + 2) .pending-rule + .pending-rule {
+  width: 93%;
+}
+.pending-apps .hub-app-link:nth-child(3n + 3) .pending-rule + .pending-rule {
+  width: 87%;
+}
+.pending-apps .hub-app-link {
+  justify-content: flex-start;
+  gap: 15px;
+}
+.pending-apps .hub-app-link > div:last-child {
+  flex: 1;
+  max-width: 202px;
+}
+.pending-tools,
+.pending-device {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+}
+.pending-tools {
+  height: 44px;
+  margin-bottom: 12px;
+  font-weight: 500;
+  font-size: 18px;
+  letter-spacing: -0.025em;
+}
+.pending-device {
+  border: 1px solid var(--color-line);
+  padding: 18px;
+  border-radius: 15px;
+  min-height: 88px;
+  margin-bottom: 12px;
+}
+.pending-device > div:nth-child(2) {
+  flex: 1;
+  max-width: 385px;
+  margin-right: auto;
+}
+.pending-device .pending-logo {
+  width: 36px;
+  height: 36px;
+}
+.account-retry {
+  border-top: 1px solid var(--color-line);
+  padding: 58px 0 40px;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  text-align: center;
+}
+.account-retry h2 {
+  font-size: 21px;
+  letter-spacing: -0.032em;
+  font-weight: 500;
+  line-height: 1.26;
+  margin-top: 24px;
+  text-wrap: balance;
+}
+.account-retry p {
+  font-size: 14px;
+  line-height: 1.55;
+  margin-top: 10px;
+  color: var(--color-muted);
+}
+.account-retry button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  justify-content: center;
+  min-height: 46px;
+  margin-top: 24px;
+  padding: 0 24px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+@media (max-width: 700px) {
+  .pending-person {
+    min-height: 38px;
+  }
+  .pending-apps .hub-app-link {
+    flex-direction: column;
+    gap: 15px;
+  }
+  .pending-apps .hub-app-link > div:last-child {
+    width: 100%;
+  }
+  .pending-logo {
+    width: 36px;
+    height: 36px;
+  }
+  .pending-apps .pending-rule + .pending-rule {
+    display: none;
+  }
+  .pending-apps .pending-rule {
+    height: 11px;
+  }
+  .pending-device {
+    gap: 10px;
+    padding: 14px 12px;
+  }
+  .account-retry {
+    padding: 29px 0 15px;
+  }
+  .account-retry h2 {
+    font-size: 20px;
+    max-width: 260px;
+    margin-top: 15px;
+  }
+  .account-retry button {
+    width: 100%;
+    min-height: 49px;
+  }
+  .account-retry p {
+    font-size: 13px;
+  }
+  .pending-tools {
+    font-size: 17px;
+  }
+}

@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ReturnApp } from '../lib/returnTo';
 import { themeFor, themeStyle } from '../lib/theme';
+import { OutcomeArt, type Outcome } from './OutcomeArt';
 import { AccountArt } from './AccountArt';
 import { AppMark } from './AppMark';
 import { MadeBy, Wordmark } from './AccountBrand';
@@ -16,14 +17,18 @@ export function AuthCard({
   subtitle,
   returnApp,
   artwork,
+  outcome,
+  bodyClassName = '',
   header,
   footer,
   children,
 }: {
   title: string;
-  subtitle?: string;
+  subtitle?: string | undefined;
   returnApp?: ReturnApp | null;
   artwork?: 'mail';
+  outcome?: Outcome | undefined;
+  bodyClassName?: string;
   header?: ReactNode;
   footer?: ReactNode;
   children: ReactNode;
@@ -37,8 +42,12 @@ export function AuthCard({
         <Wordmark />
         {header && <div className="auth-header-action">{header}</div>}
       </header>
-      <main id="auth-content" tabIndex={-1} className="auth-form-body animate-enter">
-        <div className="auth-sheet">
+      <main
+        id="auth-content"
+        tabIndex={-1}
+        className={`auth-form-body animate-enter ${bodyClassName}`}
+      >
+        <div className={outcome ? 'auth-sheet outcome' : 'auth-sheet'}>
           <div className="auth-intro">
             {returnApp && (
               <div className="auth-destination" style={themeStyle(themeFor(returnApp))}>
@@ -46,7 +55,7 @@ export function AuthCard({
                 <span translate="no">{returnApp.name}</span>
               </div>
             )}
-            {artwork && <AccountArt kind={artwork} />}
+            {outcome ? <OutcomeArt kind={outcome} /> : artwork && <AccountArt kind={artwork} />}
             <h1 tabIndex={-1} className="auth-title">
               {title}
             </h1>

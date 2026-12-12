@@ -55,17 +55,17 @@ app.post('/auth/forgot-password', async (c) => {
         reason: 'password-reset',
         preheader: 'Choose a new password for your aidenjang account.',
         heading: 'Reset your password',
-        paragraphs: [
-          'Somebody asked to reset the password on your aidenjang account.',
-          'If that was not you, you can ignore this. Your password does not change until somebody opens this link and sets a new one.',
-        ],
+        paragraphs: ['Somebody asked to reset the password on your aidenjang account.'],
         action: {
           label: 'Choose a new password',
           url: link(c.env, '/reset-password', token, parsed.data.returnTo),
+          validity: 'This link lasts one hour and works once.',
         },
         // Named as a thing not to forward, because a reset link is a password until it is used.
-        footnote:
-          'This link lasts one hour and works once. Anybody who has it can set your password, so do not forward it.',
+        footnote: [
+          'If that was not you, you can ignore this. Your password does not change until somebody opens this link and sets a new one.',
+          'Anybody who has it can set your password, so do not forward it.',
+        ],
         app: returnAppName(parsed.data.returnTo),
       }),
     });

@@ -90,7 +90,7 @@ test.describe('changing the password', () => {
     await expect(page.getByRole('alert')).toBeVisible();
 
     await signIn(page, email, next);
-    await expect(page.getByRole('heading', { name: 'Your apps' })).toBeVisible();
+    await expect(page.locator('.hub-identity').getByText(email, { exact: true })).toBeVisible();
   });
 
   test('will not accept a wrong current password', async ({ page }) => {
