@@ -31,9 +31,9 @@ export function contrast(a: Hex, b: Hex): number {
   return (hi + 0.05) / (lo + 0.05);
 }
 
-export const CANVAS: Hex = '#f2f4f8';
+export const CANVAS: Hex = '#f7f9fc';
 export const CARD: Hex = '#ffffff';
-const HOUSE_ACCENT: Hex = '#315fc4';
+const HOUSE_ACCENT: Hex = '#2857ce';
 
 const INK: Hex = '#14171c';
 const PAPER: Hex = '#ffffff';

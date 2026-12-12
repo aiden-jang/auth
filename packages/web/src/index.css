@@ -28,22 +28,19 @@
 }
 
 @theme {
-  --color-canvas: #f2f4f8;
+  --color-canvas: #f7f9fc;
   --color-card: #ffffff;
-  --color-ink: #253349;
-  --color-muted: #5d6b7e;
-  --color-line: #d9e0e9;
-  --color-accent: #315fc4;
+  --color-ink: #202d43;
+  --color-muted: #606e82;
+  --color-line: #e0e6ee;
+  --color-tile: #fafbfd;
+  --color-accent: #2857ce;
   --color-accent-ink: #ffffff;
   --color-field: #ffffff;
-  --color-paper: #ffffff;
-  --color-paper-ink: #253349;
-  --color-paper-muted: #5d6b7e;
-  --color-paper-line: #d9e0e9;
-  --color-paper-selected: #e8efff;
-  --color-paper-hover: #e3eafa;
-  --color-paper-control: #7d8ba1;
-  --color-control-line: #7d8ba1;
+  --color-paper: var(--color-card);
+  --color-paper-ink: var(--color-ink);
+  --color-paper-selected: #eaf0ff;
+  --color-control-line: #8796ab;
   --color-neg: #a34443;
   --color-pos: #2d7254;
   --font-sans: 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif;
@@ -55,7 +52,7 @@
 }
 
 html {
-  background-color: #f2f4f8;
+  background-color: var(--color-canvas);
   color-scheme: light;
 }
 
@@ -104,14 +101,14 @@ button:not(:disabled) {
 .skeleton {
   position: relative;
   overflow: hidden;
-  background: var(--color-field);
+  background: var(--color-line);
 }
 .skeleton::after {
   content: '';
   position: absolute;
   inset: 0;
   transform: translateX(-100%);
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.06), transparent);
+  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.5), transparent);
   animation: shimmer 1.5s infinite;
 }
 @keyframes shimmer {
@@ -173,7 +170,7 @@ button:not(:disabled) {
 }
 
 :focus-visible {
-  outline: 2px solid var(--color-accent, #315fc4);
+  outline: 2px solid var(--color-accent);
   outline-offset: 2px;
   border-radius: 2px;
 }
@@ -188,13 +185,13 @@ button:not(:disabled) {
 }
 
 .wordmark-section {
-  margin-left: 4px;
+  margin-left: 6px;
   border-left: 1px solid var(--color-line);
-  padding-left: 12px;
+  padding-left: 11px;
   font-size: 13px;
   font-weight: 400;
   letter-spacing: 0;
-  color: var(--color-muted);
+  color: #495971;
 }
 input:is(:autofill, :-webkit-autofill),
 textarea:is(:autofill, :-webkit-autofill) {

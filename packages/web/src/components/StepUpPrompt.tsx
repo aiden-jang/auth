@@ -189,11 +189,7 @@ function StepUpDialog({
     }
   }
 
-  /*
-   * Portalled into <body>. A transformed ancestor becomes the containing block for
-   * `position: fixed`, and AccountShell's entrance animation leaves one behind forever -- inline,
-   * this full-screen backdrop got sized and anchored to the card instead of the viewport.
-   */
+  // Keep the dialog outside the inert app root and any transformed containing block.
   return createPortal(
     <div
       className="fixed inset-0 z-50 grid grid-cols-[minmax(0,1fr)] grid-rows-[minmax(0,1fr)] place-items-center bg-canvas/80 p-4 backdrop-blur-sm"
@@ -209,7 +205,7 @@ function StepUpDialog({
         aria-modal="true"
         aria-labelledby="stepup-title"
         aria-describedby="stepup-why"
-        className="max-h-full w-full min-w-0 max-w-sm overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-4 step-up-panel sm:p-6"
+        className="max-h-full w-full min-w-0 max-w-sm overflow-y-auto overscroll-contain border border-line bg-card p-4 step-up-panel sm:p-6"
       >
         <h2 id="stepup-title" className="text-lg font-semibold">
           Quick check, is this you?

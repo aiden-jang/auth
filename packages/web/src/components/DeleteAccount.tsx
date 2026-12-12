@@ -72,10 +72,7 @@ export function DeleteAccount({
   return (
     <section id="delete-account" aria-label="Danger zone" className="hub-danger">
       {showDelete ? (
-        <form
-          onSubmit={(e) => void submitDelete(e)}
-          className="space-y-3 rounded-xl border border-neg/30 bg-neg/5 p-4"
-        >
+        <form onSubmit={(e) => void submitDelete(e)} className="space-y-3">
           <h2 className="text-sm font-semibold text-neg">Delete account</h2>
           <p className="text-sm text-muted">
             This permanently deletes your account and signs you out of every app. It cannot be
@@ -122,7 +119,7 @@ export function DeleteAccount({
               {deleteError}
             </p>
           )}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               className="cursor-pointer rounded-full bg-neg px-5 py-2.5 text-sm font-semibold text-canvas transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60"
               disabled={deleting}

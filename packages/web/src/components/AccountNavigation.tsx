@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
 import type { useAccountNavigation } from '../lib/useAccountNavigation';
+import { AccountIcon } from './AccountIcon';
 
 export function AccountNavigation({
   navigation,
@@ -28,6 +29,7 @@ export function AccountNavigation({
             navigation.select(section.id);
           }}
         >
+          <AccountIcon kind={section.id} />
           {section.label}
         </a>
       ))}

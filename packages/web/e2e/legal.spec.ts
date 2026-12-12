@@ -21,9 +21,8 @@ for (const [path, title, heading] of [
     await page.goto(path);
     const main = page.getByRole('navigation', { name: 'Main navigation' });
     await expect(main.locator('[aria-current="page"]')).toHaveAttribute('href', path);
-    if ((page.viewportSize()?.width ?? 0) <= 600) {
-      await page.locator('.legal-mobile-contents summary').click();
-    }
+    const toggle = page.locator('.legal-mobile-contents summary');
+    if (await toggle.isVisible()) await toggle.click();
     const contents = page.locator('.legal-contents:visible nav, .legal-mobile-contents[open] nav');
     const link = contents.getByRole('link', { name: heading, exact: true });
     const href = await link.getAttribute('href');

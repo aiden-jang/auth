@@ -1,37 +1,37 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-13T22:01:57.524526Z",
+  "generatedAt": "2026-12-12T05:02:53.274116Z",
   "title": "Design System: Accounts",
   "extensions": {
     "colorMeta": {
       "accent": {
         "role": "primary",
         "displayName": "Account blue",
-        "canonical": "#315fc4",
+        "canonical": "#2857ce",
         "tonalRamp": [
-          "oklch(15% 0.0623 263.3)",
-          "oklch(26% 0.1080 263.3)",
-          "oklch(38% 0.1578 263.3)",
-          "oklch(50% 0.1661 263.3)",
-          "oklch(62% 0.1661 263.3)",
-          "oklch(74% 0.1661 263.3)",
-          "oklch(85% 0.0997 263.3)",
-          "oklch(95% 0.0332 263.3)"
+          "oklch(15% 0.0718 264.2)",
+          "oklch(26% 0.1245 264.2)",
+          "oklch(38% 0.1819 264.2)",
+          "oklch(50% 0.1915 264.2)",
+          "oklch(62% 0.1915 264.2)",
+          "oklch(74% 0.1915 264.2)",
+          "oklch(85% 0.1149 264.2)",
+          "oklch(95% 0.0383 264.2)"
         ]
       },
       "canvas": {
         "role": "neutral",
-        "displayName": "Cool ivory",
-        "canonical": "#f2f4f8",
+        "displayName": "Cool gray",
+        "canonical": "#f7f9fc",
         "tonalRamp": [
-          "oklch(15% 0.0022 264.5)",
-          "oklch(26% 0.0037 264.5)",
-          "oklch(38% 0.0055 264.5)",
-          "oklch(50% 0.0058 264.5)",
-          "oklch(62% 0.0058 264.5)",
-          "oklch(74% 0.0058 264.5)",
-          "oklch(85% 0.0035 264.5)",
-          "oklch(95% 0.0012 264.5)"
+          "oklch(15% 0.0017 258.3)",
+          "oklch(26% 0.0029 258.3)",
+          "oklch(38% 0.0043 258.3)",
+          "oklch(50% 0.0045 258.3)",
+          "oklch(62% 0.0045 258.3)",
+          "oklch(74% 0.0045 258.3)",
+          "oklch(85% 0.0027 258.3)",
+          "oklch(95% 0.0009 258.3)"
         ]
       },
       "card": {
@@ -52,76 +52,76 @@
       "ink": {
         "role": "neutral",
         "displayName": "Slate ink",
-        "canonical": "#253349",
+        "canonical": "#202d43",
         "tonalRamp": [
-          "oklch(15% 0.0164 259.2)",
-          "oklch(26% 0.0285 259.2)",
-          "oklch(38% 0.0417 259.2)",
-          "oklch(50% 0.0439 259.2)",
-          "oklch(62% 0.0439 259.2)",
-          "oklch(74% 0.0439 259.2)",
-          "oklch(85% 0.0263 259.2)",
-          "oklch(95% 0.0088 259.2)"
+          "oklch(15% 0.0165 260.6)",
+          "oklch(26% 0.0287 260.6)",
+          "oklch(38% 0.0419 260.6)",
+          "oklch(50% 0.0441 260.6)",
+          "oklch(62% 0.0441 260.6)",
+          "oklch(74% 0.0441 260.6)",
+          "oklch(85% 0.0265 260.6)",
+          "oklch(95% 0.0088 260.6)"
         ]
       },
       "muted": {
         "role": "neutral",
         "displayName": "Slate gray",
-        "canonical": "#5d6b7e",
+        "canonical": "#606e82",
         "tonalRamp": [
-          "oklch(15% 0.0130 256.1)",
-          "oklch(26% 0.0225 256.1)",
-          "oklch(38% 0.0328 256.1)",
-          "oklch(50% 0.0346 256.1)",
-          "oklch(62% 0.0346 256.1)",
-          "oklch(74% 0.0346 256.1)",
-          "oklch(85% 0.0207 256.1)",
-          "oklch(95% 0.0069 256.1)"
+          "oklch(15% 0.0134 257.3)",
+          "oklch(26% 0.0233 257.3)",
+          "oklch(38% 0.0340 257.3)",
+          "oklch(50% 0.0358 257.3)",
+          "oklch(62% 0.0358 257.3)",
+          "oklch(74% 0.0358 257.3)",
+          "oklch(85% 0.0215 257.3)",
+          "oklch(95% 0.0072 257.3)"
         ]
       },
       "line": {
         "role": "neutral",
         "displayName": "Soft divider",
-        "canonical": "#d9e0e9",
+        "canonical": "#e0e6ee",
         "tonalRamp": [
-          "oklch(15% 0.0054 254.6)",
-          "oklch(26% 0.0094 254.6)",
-          "oklch(38% 0.0137 254.6)",
-          "oklch(50% 0.0144 254.6)",
-          "oklch(62% 0.0144 254.6)",
-          "oklch(74% 0.0144 254.6)",
-          "oklch(85% 0.0087 254.6)",
-          "oklch(95% 0.0029 254.6)"
+          "oklch(15% 0.0047 255.5)",
+          "oklch(26% 0.0082 255.5)",
+          "oklch(38% 0.0120 255.5)",
+          "oklch(50% 0.0126 255.5)",
+          "oklch(62% 0.0126 255.5)",
+          "oklch(74% 0.0126 255.5)",
+          "oklch(85% 0.0076 255.5)",
+          "oklch(95% 0.0025 255.5)"
         ]
       },
       "control-line": {
         "role": "neutral",
         "displayName": "Control slate",
-        "canonical": "#7d8ba1",
+        "canonical": "#8796ab",
         "tonalRamp": [
-          "oklch(15% 0.0139 259.4)",
-          "oklch(26% 0.0240 259.4)",
-          "oklch(38% 0.0351 259.4)",
-          "oklch(50% 0.0370 259.4)",
-          "oklch(62% 0.0370 259.4)",
-          "oklch(74% 0.0370 259.4)",
-          "oklch(85% 0.0222 259.4)",
-          "oklch(95% 0.0074 259.4)"
+          "oklch(15% 0.0134 256.8)",
+          "oklch(26% 0.0232 256.8)",
+          "oklch(38% 0.0339 256.8)",
+          "oklch(50% 0.0357 256.8)",
+          "oklch(62% 0.0357 256.8)",
+          "oklch(74% 0.0357 256.8)",
+          "oklch(85% 0.0214 256.8)",
+          "oklch(95% 0.0071 256.8)"
         ]
       },
       "paper-selected": {
         "role": "primary",
         "displayName": "Pale selection blue",
-        "canonical": "#e8efff",
+        "canonical": "#eaf0ff",
         "tonalRamp": [
-          "oklch(15% 0.0086 266.9)",
-          "oklch(26% 0.0148 266.9)",
-          "oklch(38% 0.0217 266.9)",
-          "oklch(50% 0.0228 266.9)",
-          "oklch(62% 0.0228 266.9)",
-          "oklch(74% 0.0228 266.9)",
-          "oklch(85% 0.0137 266.9)",
-          "oklch(95% 0.0046 266.9)"
+          "oklch(15% 0.0079 268.4)",
+          "oklch(26% 0.0138 268.4)",
+          "oklch(38% 0.0201 268.4)",
+          "oklch(50% 0.0212 268.4)",
+          "oklch(62% 0.0212 268.4)",
+          "oklch(74% 0.0212 268.4)",
+          "oklch(85% 0.0127 268.4)",
+          "oklch(95% 0.0042 268.4)"
         ]
       },
       "neg": {
@@ -183,28 +183,43 @@
           "oklch(85% 0.0452 257.2)",
           "oklch(95% 0.0151 257.2)"
         ]
+      },
+      "tile": {
+        "role": "neutral",
+        "displayName": "App tile",
+        "canonical": "#fafbfd",
+        "tonalRamp": [
+          "oklch(15% 0.0011 264.5)",
+          "oklch(26% 0.0019 264.5)",
+          "oklch(38% 0.0027 264.5)",
+          "oklch(50% 0.0029 264.5)",
+          "oklch(62% 0.0029 264.5)",
+          "oklch(74% 0.0029 264.5)",
+          "oklch(85% 0.0017 264.5)",
+          "oklch(95% 0.0006 264.5)"
+        ]
       }
     },
     "typographyMeta": {
       "headline": {
         "displayName": "Headline",
-        "purpose": "Page titles, reduced to 29px at the relevant phone breakpoint."
+        "purpose": "Page titles use 28px on phones for account sections and 29px for auth and legal pages."
       },
       "title": {
         "displayName": "Title",
-        "purpose": "Section headings; legal headings use line-height 1.4."
+        "purpose": "Account sections use 18px headings. Legal headings use 19px on desktop and 18px on phones."
       },
       "body": {
         "displayName": "Body",
-        "purpose": "Supporting copy and account descriptions."
+        "purpose": "Introductory copy uses 14px on desktop and 13px on phones."
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Persistent form labels and compact actions."
+        "purpose": "Account field labels and text actions use 14px. Auth sheet labels use 13px."
       },
       "legal": {
         "displayName": "Legal",
-        "purpose": "Policy prose, reduced to line-height 1.8 on phones."
+        "purpose": "Policy prose uses 15px on desktop and 14px on phones with a 1.85 line height."
       }
     },
     "shadows": [
@@ -228,16 +243,16 @@
     ],
     "breakpoints": [
       {
-        "name": "narrow-auth",
+        "name": "narrow-phone",
         "value": "359px"
       },
       {
-        "name": "auth-and-legal-phone",
-        "value": "600px"
+        "name": "phone",
+        "value": "700px"
       },
       {
-        "name": "account-phone",
-        "value": "700px"
+        "name": "tablet",
+        "value": "1000px"
       }
     ],
     "tonalRampNote": "Synthesized OKLCH swatch previews only; the frontmatter and source CSS own the implemented palette."
@@ -249,7 +264,7 @@
       "refersTo": "button-primary",
       "description": "The shared authentication submit action.",
       "html": "<button type=\"button\" class=\"ds-primary\">Log in</button>",
-      "css": ".ds-primary{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;width:100%;border:0;border-radius:9px;padding:12px 20px;background:var(--color-accent,#315fc4);color:var(--color-accent-ink,#fff);font-size:16px;font-weight:500;line-height:1.5;cursor:pointer;transition:transform 150ms cubic-bezier(0.4,0,0.2,1)}.ds-primary:hover:not(:disabled){cursor:pointer}.ds-primary:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}.ds-primary:active:not(:disabled){transform:scale(.98)}.ds-primary:disabled{opacity:.6;cursor:not-allowed}"
+      "css": ".ds-primary{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;box-sizing:border-box;width:100%;min-height:50px;border:0;border-radius:10px;padding:12px 20px;background:var(--color-accent,#2857ce);color:var(--color-accent-ink,#fff);font-size:16px;font-weight:500;line-height:1.5;cursor:pointer;transition:transform 150ms cubic-bezier(0.4,0,0.2,1)}.ds-primary:hover:not(:disabled){cursor:pointer}.ds-primary:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}.ds-primary:active:not(:disabled){transform:scale(.98)}.ds-primary:disabled{opacity:.6;cursor:not-allowed}"
     },
     {
       "name": "Outlined button",
@@ -257,7 +272,7 @@
       "refersTo": "button-outline",
       "description": "Quiet account actions such as downloading account data.",
       "html": "<button type=\"button\" class=\"ds-outline\">Download</button>",
-      "css": ".ds-outline{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid var(--color-control-line,#7d8ba1);border-radius:8px;background:var(--color-card,#fff);color:var(--color-ink,#253349);font-size:14px;line-height:1.5;cursor:pointer}.ds-outline:hover{border-color:var(--color-accent,#315fc4);color:var(--color-accent,#315fc4)}.ds-outline:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}"
+      "css": ".ds-outline{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:44px;padding:10px 14px;border:1px solid #bac7d7;border-radius:8px;background:var(--color-card,#fff);color:var(--color-ink,#202d43);font-size:13px;line-height:1.5;cursor:pointer}.ds-outline:hover{border-color:var(--color-accent,#2857ce);color:var(--color-accent,#2857ce)}.ds-outline:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}"
     },
     {
       "name": "Google action",
@@ -265,7 +280,7 @@
       "refersTo": "button-google",
       "description": "The existing provider link, shown when Google is enabled.",
       "html": "<a class=\"ds-google\" href=\"#google-preview\"><svg aria-hidden=\"true\" viewBox=\"0 0 18 18\" class=\"ds-google-mark\"><path fill=\"#4285F4\" d=\"M17.64 9.2c0-.64-.06-1.25-.16-1.84H9v3.48h4.84a4.14 4.14 0 0 1-1.8 2.72v2.26h2.92c1.71-1.57 2.68-3.89 2.68-6.62Z\"/><path fill=\"#34A853\" d=\"M9 18c2.43 0 4.47-.8 5.96-2.18l-2.92-2.26c-.81.54-1.85.86-3.04.86-2.34 0-4.32-1.58-5.03-3.7H.96v2.33A9 9 0 0 0 9 18Z\"/><path fill=\"#FBBC05\" d=\"M3.97 10.72A5.4 5.4 0 0 1 3.68 9c0-.6.1-1.18.29-1.72V4.95H.96A9 9 0 0 0 0 9c0 1.45.35 2.82.96 4.05l3.01-2.33Z\"/><path fill=\"#EA4335\" d=\"M9 3.58c1.32 0 2.5.45 3.44 1.35l2.58-2.58C13.47.89 11.43 0 9 0A9 9 0 0 0 .96 4.95l3.01 2.33C4.68 5.16 6.66 3.58 9 3.58Z\"/></svg>Continue with Google</a>",
-      "css": ".ds-google{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:flex;align-items:center;justify-content:center;gap:8px;min-height:48px;width:100%;padding:10px 16px;border:1px solid var(--color-line,#d9e0e9);border-radius:10px;background:transparent;color:var(--color-ink,#253349);font-size:14px;font-weight:500;line-height:20px;text-decoration:none;transition:color 150ms cubic-bezier(0.4,0,0.2,1),background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1)}.ds-google-mark{width:16px;height:16px}.ds-google:hover{border-color:color-mix(in oklab,var(--color-accent,#315fc4) 60%,transparent);background:var(--color-field,#fff)}.ds-google:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}"
+      "css": ".ds-google{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:flex;align-items:center;justify-content:center;gap:8px;min-height:50px;box-sizing:border-box;width:100%;padding:10px 16px;border:1px solid #c4cfdc;border-radius:10px;background:var(--color-card,#fff);color:var(--color-ink,#202d43);font-size:14px;font-weight:500;line-height:20px;text-decoration:none;transition:color 150ms cubic-bezier(0.4,0,0.2,1),background-color 150ms cubic-bezier(0.4,0,0.2,1),border-color 150ms cubic-bezier(0.4,0,0.2,1)}.ds-google-mark{width:16px;height:16px}.ds-google:hover{border-color:var(--color-accent,#2857ce)}.ds-google:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}"
     },
     {
       "name": "Destructive button",
@@ -273,7 +288,7 @@
       "refersTo": "button-destructive",
       "description": "The explicit account-deletion confirmation.",
       "html": "<button type=\"button\" class=\"ds-destructive\">Delete my account</button>",
-      "css": ".ds-destructive{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;min-height:44px;border:0;border-radius:8px;padding:10px 20px;background:var(--color-neg,#a34443);color:var(--color-canvas,#f2f4f8);font-size:14px;font-weight:600;line-height:20px;cursor:pointer;transition:transform 150ms cubic-bezier(0.4,0,0.2,1)}.ds-destructive:hover:not(:disabled){cursor:pointer}.ds-destructive:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}.ds-destructive:active:not(:disabled){transform:scale(.98)}.ds-destructive:disabled{opacity:.6;cursor:not-allowed}"
+      "css": ".ds-destructive{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;min-height:44px;border:0;border-radius:8px;padding:10px 20px;background:var(--color-neg,#a34443);color:var(--color-canvas,#f7f9fc);font-size:14px;font-weight:600;line-height:20px;cursor:pointer;transition:transform 150ms cubic-bezier(0.4,0,0.2,1)}.ds-destructive:hover:not(:disabled){cursor:pointer}.ds-destructive:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}.ds-destructive:active:not(:disabled){transform:scale(.98)}.ds-destructive:disabled{opacity:.6;cursor:not-allowed}"
     },
     {
       "name": "Text action",
@@ -281,7 +296,7 @@
       "refersTo": "button-text",
       "description": "An inline account action with an understated hover underline.",
       "html": "<button type=\"button\" class=\"ds-text\">Change password</button>",
-      "css": ".ds-text{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;min-height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--color-accent,#315fc4);font-size:14px;font-weight:500;line-height:20px;cursor:pointer}.ds-text:hover{text-decoration:underline}.ds-text:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}"
+      "css": ".ds-text{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;min-height:44px;padding:0;border:0;border-radius:8px;background:transparent;color:var(--color-accent,#2857ce);font-size:14px;font-weight:500;line-height:20px;cursor:pointer}.ds-text:hover{text-decoration:underline}.ds-text:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}"
     },
     {
       "name": "Labeled field",
@@ -289,15 +304,15 @@
       "refersTo": "input",
       "description": "The shared field with a persistent label and accent focus treatment.",
       "html": "<label class=\"ds-label\" for=\"ds-email\">Email</label><input class=\"ds-input\" id=\"ds-email\" type=\"email\" autocomplete=\"email\" value=\"alex@example.test\"/>",
-      "css": ".ds-label{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:block;margin-bottom:6px;color:var(--color-ink,#253349);font-size:14px;font-weight:500;line-height:20px}.ds-input{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:block;width:100%;min-height:48px;border:1px solid var(--color-control-line,#7d8ba1);border-radius:9px;padding:10px 14px;background:var(--color-field,#fff);color:var(--color-ink,#253349);font-size:16px;line-height:24px;outline:none;transition:border-color 150ms cubic-bezier(0.4,0,0.2,1)}.ds-input::placeholder{color:var(--color-muted,#5d6b7e);opacity:1}.ds-input:focus{border-color:var(--color-accent,#315fc4);box-shadow:0 0 0 2px color-mix(in oklab,var(--color-accent,#315fc4) 20%,transparent)}.ds-input:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}"
+      "css": ".ds-label{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:block;margin-bottom:6px;color:var(--color-ink,#202d43);font-size:13px;font-weight:500;line-height:20px}.ds-input{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:block;box-sizing:border-box;width:100%;min-height:50px;border:1px solid var(--color-control-line,#8796ab);border-radius:10px;padding:10px 14px;background:var(--color-field,#fff);color:var(--color-ink,#202d43);font-size:16px;line-height:24px;outline:none;transition:border-color 150ms cubic-bezier(0.4,0,0.2,1)}.ds-input::placeholder{color:var(--color-muted,#606e82);opacity:1}.ds-input:focus{border-color:var(--color-accent,#2857ce);box-shadow:0 0 0 2px color-mix(in oklab,var(--color-accent,#2857ce) 20%,transparent)}.ds-input:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:2px;border-radius:2px;}"
     },
     {
       "name": "Account navigation",
       "kind": "nav",
       "refersTo": "navigation-selected",
       "description": "Section navigation with a pale selected state and a wrapping phone layout.",
-      "html": "<nav class=\"ds-nav\" aria-label=\"Account sections\"><a href=\"#apps-preview\">Apps</a><a href=\"#profile-preview\" aria-current=\"page\">Profile</a><a href=\"#signin-preview\">Sign-in</a><a href=\"#devices-preview\">Devices</a><a href=\"#data-preview\">Data</a></nav>",
-      "css": ".ds-nav{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:grid;gap:7px;max-width:172px}.ds-nav a{display:flex;align-items:center;min-height:44px;padding:11px 14px;border-radius:8px;color:var(--color-muted,#5d6b7e);font-size:14px;line-height:21px;text-decoration:none}.ds-nav a[aria-current=\"page\"]{color:var(--color-accent,#315fc4);background:var(--color-paper-selected,#e8efff);font-weight:500}.ds-nav a:hover{color:var(--color-accent,#315fc4)}.ds-nav a:focus-visible{outline:2px solid var(--color-accent,#315fc4);outline-offset:2px;border-radius:2px;}@media(max-width:700px){.ds-nav{display:flex;max-width:none;flex-wrap:wrap;gap:5px 7px}.ds-nav a{padding:9px 12px;font-size:13px}}"
+      "html": "<nav class=\"ds-nav\" aria-label=\"Account sections\"><a href=\"#apps-preview\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 3h6v6H4zM14 3h6v6h-6zM4 13h6v6H4zM14 13h6v6h-6z\"/></svg>Apps</a><a href=\"#profile-preview\" aria-current=\"page\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM5 20v-2a7 7 0 0 1 14 0v2\"/></svg>Profile</a><a href=\"#signin-preview\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M14 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-1.5 3.5 8 8m-3-3 3-3m-6 0 3-3\"/></svg>Sign-in</a><a href=\"#devices-preview\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 3h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 18h8m-4-5v5\"/></svg>Devices</a><a href=\"#data-preview\"><svg aria-hidden=\"true\" width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M4 7h16v13H4zM3 3h18v4H3zM9 11h6\"/></svg>Data</a></nav>",
+      "css": ".ds-nav{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;display:grid;gap:5px;max-width:200px}.ds-nav a{display:flex;align-items:center;box-sizing:border-box;gap:11px;min-height:46px;padding:11px 13px;border-radius:10px;color:var(--color-muted,#606e82);font-size:13px;line-height:1.5;text-decoration:none}.ds-nav a[aria-current=\"page\"]{color:var(--color-accent,#2857ce);background:var(--color-paper-selected,#eaf0ff);font-weight:500}.ds-nav a:hover{color:var(--color-accent,#2857ce)}.ds-nav a:focus-visible{outline:2px solid var(--color-accent,#2857ce);outline-offset:-2px;}@media(min-width:701px) and (max-width:1000px){.ds-nav{max-width:174px}}@media(max-width:700px){.ds-nav{display:flex;max-width:none;flex-wrap:wrap;gap:2px}.ds-nav svg{display:none}.ds-nav a{flex:1 0 auto;justify-content:center;min-height:44px;padding:9px;font-size:12px;border-radius:9px}}@media(max-width:359px){.ds-nav a{font-size:11px;padding-inline:7px}}"
     },
     {
       "name": "Unverified badge",
@@ -305,20 +320,20 @@
       "refersTo": "chip-unverified",
       "description": "The noninteractive email-status pill.",
       "html": "<span class=\"ds-unverified\">unverified</span>",
-      "css": ".ds-unverified{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;border:1px solid var(--color-line,#d9e0e9);border-radius:calc(infinity * 1px);padding:2px 10px;color:var(--color-muted,#5d6b7e);font-size:12px;font-weight:500;line-height:16px}"
+      "css": ".ds-unverified{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;border:1px solid var(--color-line,#e0e6ee);border-radius:calc(infinity * 1px);padding:2px 10px;color:var(--color-muted,#606e82);font-size:12px;font-weight:500;line-height:16px}"
     },
     {
       "name": "Authentication sheet",
       "kind": "card",
       "refersTo": "card-auth",
-      "description": "The white form container with its implemented phone and narrow-width treatments.",
-      "html": "<section class=\"ds-sheet\" aria-label=\"Authentication form\"><p class=\"ds-sheet-copy\">Sign in with your aidenjang account.</p></section>",
-      "css": ".ds-sheet{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;padding:28px;border:1px solid var(--color-line,#d9e0e9);border-radius:16px;background:var(--color-card,#fff);color:var(--color-ink,#253349)}.ds-sheet-copy{margin:0;font-size:14px;line-height:1.6}@media(max-width:600px){.ds-sheet{padding:22px}}@media(max-width:359px){.ds-sheet{padding-inline:0;border:0;background:transparent}}"
+      "description": "The sign-in sheet groups the heading and form, with room for the challenge on phones.",
+      "html": "<section class=\"ds-sheet\" aria-label=\"Authentication form\"><h1>Sign in</h1><p class=\"ds-sheet-copy\">Good evening.</p><button type=\"button\">Log in</button></section>",
+      "css": ".ds-sheet{font-family:var(--font-sans, 'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif);letter-spacing:-0.011em;box-sizing:border-box;max-width:460px;padding:36px;border:1px solid var(--color-line,#e0e6ee);border-radius:22px;background:var(--color-card,#fff);color:var(--color-ink,#202d43)}.ds-sheet h1{margin:0;font-size:32px;line-height:1.15;letter-spacing:-.045em;font-weight:500}.ds-sheet-copy{margin:12px 0 30px;font-size:14px;color:var(--color-muted,#606e82);line-height:1.65}.ds-sheet button{width:100%;min-height:50px;border:none;border-radius:10px;background:var(--color-accent,#2857ce);color:#fff;font:inherit;font-weight:500}@media(max-width:700px){.ds-sheet{max-width:468px;padding:28px min(24px,(100% - 302px)/2);border-radius:19px}.ds-sheet h1{font-size:29px}.ds-sheet-copy{margin:10px 0 27px;font-size:13px}}@media(max-width:359px){.ds-sheet{padding:20px 0;border:0;background:transparent}}"
     }
   ],
   "narrative": {
     "northStar": "A focused account home",
-    "overview": "Cool ivory surrounds white forms, slate text and restrained blue actions. The existing key mark, bundled app icons and locally hosted DM Sans carry the identity. The approved light direction replaces the former split layout.\n\nKeep the interface compact and readable. Thin dividers, quiet navigation and clear form labels carry the hierarchy. Security messages and destructive confirmations stay factual.",
+    "overview": "The wordmark sits on a cool gray canvas. A white sheet groups the app destination, heading and sign-in controls. The account workspace keeps identity and navigation together beside the active panel.\n\nDM Sans, the key mark and bundled app icons carry the identity. Keep labels visible and security messages factual.",
     "keyCharacteristics": [
       "Light canvas, white forms and slate text.",
       "Blue actions and pale blue selection.",

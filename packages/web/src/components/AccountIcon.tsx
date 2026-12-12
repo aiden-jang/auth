@@ -1,6 +1,11 @@
 import type { ReactNode } from 'react';
 
 const paths = {
+  apps: 'M4 3h6v6H4zM14 3h6v6h-6zM4 13h6v6H4zM14 13h6v6h-6z',
+  profile: 'M15.5 7a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0ZM5 20v-2a7 7 0 0 1 14 0v2',
+  signin: 'M14 8a5 5 0 1 1-10 0 5 5 0 1 1 10 0Zm-1.5 3.5 8 8m-3-3 3-3m-6 0 3-3',
+  devices: 'M5 3h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2Zm3 18h8m-4-5v5',
+  data: 'M4 7h16v13H4zM3 3h18v4H3zM9 11h6',
   close: 'M6 6l12 12M6 18 18 6',
   key: 'M21 2l-9.4 9.4m0 0a5.5 5.5 0 1 1-7.8 7.8 5.5 5.5 0 0 1 7.8-7.8ZM16 7l3 3M18 5l3 3',
   arrow: 'M7 17 17 7M7 7h10v10',

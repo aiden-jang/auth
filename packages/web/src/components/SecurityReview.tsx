@@ -16,7 +16,7 @@ export function SecurityReview({
   return (
     <section
       aria-labelledby="sign-in-review-heading"
-      className="mt-6 rounded-2xl border border-accent/30 bg-accent/10 p-4"
+      className="mb-6 rounded-2xl border border-accent/30 bg-accent/10 p-4"
     >
       {status === 'secured' ? (
         <div className="flex items-start gap-3">

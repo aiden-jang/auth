@@ -8,7 +8,7 @@ import { MadeBy, Wordmark } from './AccountBrand';
 export const inputClass =
   'w-full rounded-[9px] border border-line bg-field px-3.5 py-2.5 text-ink outline-none transition focus:border-accent focus:ring-2 focus:ring-accent/20';
 export const buttonClass =
-  'btn-primary w-full cursor-pointer rounded-[9px] px-5 py-3 font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60';
+  'btn-primary w-full cursor-pointer px-5 py-3 font-medium transition active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60';
 export const labelClass = 'mb-1.5 block text-sm font-medium text-ink';
 
 export function AuthCard({
@@ -38,20 +38,22 @@ export function AuthCard({
         {header && <div className="auth-header-action">{header}</div>}
       </header>
       <main id="auth-content" tabIndex={-1} className="auth-form-body animate-enter">
-        <div className="auth-intro">
-          {returnApp && (
-            <div className="auth-destination" style={themeStyle(themeFor(returnApp))}>
-              <AppMark name={returnApp.name} />
-              <span translate="no">{returnApp.name}</span>
-            </div>
-          )}
-          {artwork && <AccountArt kind={artwork} />}
-          <h1 tabIndex={-1} className="auth-title">
-            {title}
-          </h1>
-          {subtitle && <p className="auth-subtitle">{subtitle}</p>}
+        <div className="auth-sheet">
+          <div className="auth-intro">
+            {returnApp && (
+              <div className="auth-destination" style={themeStyle(themeFor(returnApp))}>
+                <AppMark name={returnApp.name} />
+                <span translate="no">{returnApp.name}</span>
+              </div>
+            )}
+            {artwork && <AccountArt kind={artwork} />}
+            <h1 tabIndex={-1} className="auth-title">
+              {title}
+            </h1>
+            {subtitle && <p className="auth-subtitle">{subtitle}</p>}
+          </div>
+          {children}
         </div>
-        <div className="auth-sheet">{children}</div>
         {footer && <div className="auth-switch">{footer}</div>}
       </main>
       <footer className="auth-footer">

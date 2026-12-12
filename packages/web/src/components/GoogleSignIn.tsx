@@ -17,7 +17,7 @@ export function GoogleSignIn({
     <>
       <a
         href={googleLoginUrl(returnTo)}
-        className="flex min-h-12 w-full items-center justify-center gap-2 rounded-[10px] border border-line bg-transparent px-4 py-2.5 text-sm font-medium text-ink transition-colors hover:border-accent/60 hover:bg-field"
+        className="auth-google flex w-full items-center justify-center gap-2 border bg-card px-4 py-2.5 text-sm font-medium text-ink transition-colors"
       >
         <svg aria-hidden="true" viewBox="0 0 18 18" className="h-4 w-4">
           <path

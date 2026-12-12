@@ -10,7 +10,8 @@ Automated accessibility scans and browser emulation do not establish physical-de
 behavior, native sharing or spoken screen-reader output. State unavailable checks.
 
 Curated README images live in `docs/screenshots/`. They show the approved light Accounts
-layout, use synthetic data and carry source metadata. They do not verify subsequent changes.
+layout in WebKit with synthetic data and reduced motion. The captures use the Google sign-in
+option and omit the security challenge. Each image includes source metadata.
 
 The account and legal continuation is shown in the [desktop account](screenshots/account-desktop.png),
 [phone account](screenshots/account-phone.png), [desktop privacy](screenshots/privacy-desktop.png)
@@ -19,7 +20,7 @@ The legal browser checks follow the contents links on desktop and phone. Account
 profile editing, password changes, passkeys, device management, export and deletion through their
 existing controls.
 
-## Current redesign evidence
+## Previous redesign review
 
 - All 12 resting screens had zero axe violations and no horizontal overflow at widths
   (320px, 390px, 768px and 1440px).

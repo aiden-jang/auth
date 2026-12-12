@@ -27,25 +27,25 @@ export function LegalLayout({
       {heading}
     </a>
   ));
-  return (
-    <AccountShell title={title} subtitle={`Last updated: ${updated}`} legal>
-      <aside className="legal-contents">
+  const contents = (
+    <>
+      <div className="legal-contents">
         <h2>On this page</h2>
         <nav aria-label={`${title} sections`}>{links}</nav>
-      </aside>
-      <div className="min-w-0">
-        <details className="legal-mobile-contents">
-          <summary>
-            <AccountIcon kind="list" />
-            On this page
-            <AccountIcon kind="chevron" />
-          </summary>
-          <nav aria-label={`${title} sections`}>{links}</nav>
-        </details>
-        <article className="legal-document" aria-label={title}>
-          {children}
-        </article>
       </div>
+      <details className="legal-mobile-contents">
+        <summary>
+          <AccountIcon kind="list" />
+          On this page
+          <AccountIcon kind="chevron" />
+        </summary>
+        <nav aria-label={`${title} sections`}>{links}</nav>
+      </details>
+    </>
+  );
+  return (
+    <AccountShell title={title} subtitle={`Last updated: ${updated}`} legal navigation={contents}>
+      {children}
     </AccountShell>
   );
 }

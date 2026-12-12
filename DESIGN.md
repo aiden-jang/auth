@@ -2,14 +2,15 @@
 name: 'Accounts'
 description: 'A light, focused account home for aidenjang apps.'
 colors:
-  accent: '#315fc4'
-  canvas: '#f2f4f8'
+  accent: '#2857ce'
+  canvas: '#f7f9fc'
   card: '#ffffff'
-  ink: '#253349'
-  muted: '#5d6b7e'
-  line: '#d9e0e9'
-  control-line: '#7d8ba1'
-  paper-selected: '#e8efff'
+  tile: '#fafbfd'
+  ink: '#202d43'
+  muted: '#606e82'
+  line: '#e0e6ee'
+  control-line: '#8796ab'
+  paper-selected: '#eaf0ff'
   neg: '#a34443'
   pos: '#2d7254'
   brand-mark-background: '#14171c'
@@ -20,10 +21,10 @@ typography:
     fontSize: '32px'
     fontWeight: 500
     lineHeight: 1.16
-    letterSpacing: '-0.035em'
+    letterSpacing: '-0.04em'
   title:
     fontFamily: "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif"
-    fontSize: '20px'
+    fontSize: '18px'
     fontWeight: 500
     lineHeight: 1.3
     letterSpacing: '-0.025em'
@@ -31,7 +32,7 @@ typography:
     fontFamily: "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif"
     fontSize: '14px'
     fontWeight: 400
-    lineHeight: 1.6
+    lineHeight: 1.65
     letterSpacing: '-0.011em'
   label:
     fontFamily: "'DM Sans', ui-sans-serif, system-ui, -apple-system, sans-serif"
@@ -45,10 +46,13 @@ typography:
     lineHeight: 1.85
 rounded:
   action: '8px'
-  field: '9px'
-  device: '10px'
-  document: '12px'
-  sheet: '16px'
+  field: '10px'
+  navigation: '10px'
+  device: '13px'
+  tile: '14px'
+  document: '20px'
+  sheet: '22px'
+  identity: '11px'
   avatar: '50%'
   chip: 'calc(infinity * 1px)'
 spacing:
@@ -70,8 +74,9 @@ components:
     rounded: '{rounded.action}'
     padding: '10px 14px'
   button-google:
+    backgroundColor: '{colors.card}'
     textColor: '{colors.ink}'
-    rounded: '{rounded.device}'
+    rounded: '{rounded.field}'
     padding: '10px 16px'
   button-destructive:
     backgroundColor: '{colors.neg}'
@@ -90,8 +95,8 @@ components:
   navigation-selected:
     backgroundColor: '{colors.paper-selected}'
     textColor: '{colors.accent}'
-    rounded: '{rounded.action}'
-    padding: '11px 14px'
+    rounded: '{rounded.navigation}'
+    padding: '11px 13px'
   chip-unverified:
     textColor: '{colors.muted}'
     rounded: '{rounded.chip}'
@@ -99,7 +104,7 @@ components:
   card-auth:
     backgroundColor: '{colors.card}'
     rounded: '{rounded.sheet}'
-    padding: '28px'
+    padding: '36px'
 ---
 
 # Design System: Accounts
@@ -108,9 +113,9 @@ components:
 
 **Creative North Star: "A focused account home"**
 
-Cool ivory surrounds white forms, slate text and restrained blue actions. The existing key mark, bundled app icons and locally hosted DM Sans carry the identity. The approved light direction replaces the former split layout.
+The wordmark sits on a cool gray canvas. A white sheet groups the app destination, heading and sign-in controls. The account workspace keeps identity and navigation together beside the active panel.
 
-Keep the interface compact and readable. Thin dividers, quiet navigation and clear form labels carry the hierarchy. Security messages and destructive confirmations stay factual.
+DM Sans, the key mark and bundled app icons carry the identity. Keep labels visible and security messages factual.
 
 **Key Characteristics:**
 
@@ -131,11 +136,12 @@ shared values from `packages/web/src/index.css`.
 
 ### Neutral
 
-- **Cool ivory** (`canvas`): the page ground around forms and account content.
-- **White** (`card`): forms, fields, headers and legal documents.
+- **Cool gray** (`canvas`) runs behind the header, forms and account workspace.
+- **White** (`card`) groups forms, account settings and legal documents.
+- **App tile** (`tile`) distinguishes app links and destination badges within a white panel.
 - **Slate ink** (`ink`) and **slate gray** (`muted`): content and supporting text.
 - **Soft divider** (`line`): section boundaries and card edges.
-- **Control slate** (`control-line`): input and outlined control boundaries.
+- **Control slate** (`control-line`): input boundaries.
 - **Key charcoal** (`brand-mark-background`) and **key ice blue** (`brand-mark-ink`): the existing mark.
 
 Status uses **muted red** (`neg`) for errors and deletion, and **forest green** (`pos`)
@@ -148,35 +154,39 @@ for positive feedback. Always pair status color with words or an icon.
 DM Sans uses local regular, medium and bold files (400, 500 and 700), with the system
 sans-serif fallback in the frontmatter. Headlines use medium weight rather than heavy display type.
 
-- **Headline:** page titles; reduce to (29px) at the auth and account phone breakpoints.
-- **Title:** section headings. Legal headings keep their reading line height (1.4).
-- **Body:** supporting copy and account descriptions. Fields use larger text (16px).
-- **Label:** visible field labels and compact actions. Supporting metadata uses (12px).
-- **Legal:** document copy, with a tighter phone line height (1.8).
+- **Headlines** use 32px type. Auth headings use a 1.15 line height and −0.045em tracking.
+  On phones, auth and legal titles use 29px and account titles use 28px.
+- **Section titles** use 18px. Legal headings use 19px on desktop and 18px on phones.
+- **Body text** uses 14px for introductions and 13px for setting descriptions.
+- **Labels** use 13px inside the sign-in sheet and 14px for account fields. Inputs use 16px.
+- **Legal copy** uses 15px on desktop and 14px on phones, with a 1.85 line height.
 
 **The Visible Label Rule.** Keep labels visible after typing. Placeholders and password visibility controls supplement labels.
 
 ## Layout
 
-Authentication uses a white header above a centered form column (480px maximum including
-horizontal padding). Its white sheet sits below the destination and title. The header is
-compact (76px, reducing to 72px on phones); legal links and credit share the footer.
+The shared header has a minimum height of 84px. Center authentication in a column up to
+500px wide, including its gutters. Put the verified destination badge, heading and form
+in the same white sheet. Keep account switching below it and legal links in the footer.
 
-The account workspace is capped at (1000px). A sticky section column (172px) sits beside
-the content with a gap (40px). At (700px) and below, section links wrap above the content.
-Keep Apps, Profile, Sign-in, Devices and Data as separate, addressable sections.
+Account and legal pages share a 1120px maximum width. A sticky 200px sidebar sits 32px
+from the content. At 701–1000px, use a 174px account sidebar or a 160px contents sidebar
+and a 24px gap. Keep the signed-in identity above the icon links for Apps, Profile,
+Sign-in, Devices and Data. Each section has its own URL.
 
-The app directory keeps two columns on phones. Icons and names remain visible; taglines
-and trailing arrows are reserved for wider screens. Profile rows align labels and values;
-name editing gets its own row. Device details expand inside their existing row.
+App tiles use two columns. Profile rows pair each label with a value and action. Device
+details expand in place. Give deletion a separate, lightly tinted panel below export.
 
-Legal pages use a contents column (180px) beside a white reading surface within a container
-(1080px maximum). At (600px) and below, an expandable contents list precedes the document.
-Keep links underlined and derive contents from the document headings.
+Place the legal title and update date inside the document. Derive contents links from
+section headings and keep links in the article underlined.
 
-Auth phone adjustments begin at (600px). Below (360px), remove the form sheet border and
-horizontal inset so the existing challenge fits without scaling. Respect safe-area insets,
-wrap long identity text and keep controls reachable without horizontal scrolling.
+At 700px and below, use a 76px minimum header height. Move identity and wrapping text
+links above the account panel. Keep app icons and names in two columns and hide taglines
+and arrows. Stack profile labels above values. Replace the legal sidebar with expandable
+contents above the document.
+
+Reserve 300px for the challenge by reducing the sheet padding as needed. Below 360px,
+drop its border and horizontal padding. Respect safe areas and wrap long identity text.
 
 ## Elevation & Depth
 
@@ -188,21 +198,20 @@ blurred backdrop.
 
 ## Shapes
 
-Controls have modest rounded corners. Auth fields and primary buttons share the field
-radius; account buttons and selected section links use the action radius. Larger form
-sheets, legal documents and device rows use their own container radii. Initial avatars
-are circular; the unverified status badge is a pill. Keep the existing key silhouette.
+Use a 10px radius on auth fields, primary actions and desktop section links. The sheet
+and account panel use 22px corners on desktop, reducing to 19px and 17px on phones.
+Account identity uses a rounded square. Remembered accounts keep circular initials.
 
 ## Components
 
 **Buttons.** Primary actions use account blue with white text. Google is an outlined
 provider action with its existing mark. Outlined actions remain quiet; deletion uses red
 in its confirmation. Plain text actions underline on hover. Retain disabled and busy
-states. Account controls have a minimum target height (44px); auth fields and the Google
-action are taller (48px).
+states. Account buttons and inputs are at least 44px tall. Auth fields, primary buttons
+and the Google action are at least 50px tall.
 
 **Fields.** White fields have a control-slate border, with an accent border and soft ring
-on focus. The shared keyboard outline is visible (2px with a 2px offset). Keep password
+on focus. Use a 2px keyboard outline with a 2px offset, inset on section links. Keep password
 visibility, autocomplete, error text, status announcements and the existing challenge.
 
 **Navigation and identity.** Use pale blue behind the active account section, with
