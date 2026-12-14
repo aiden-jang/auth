@@ -203,13 +203,7 @@ export function LoginPage(): ReactNode {
     setStep('email');
   };
   const heading =
-    step === 'choose'
-      ? 'Choose your account'
-      : returning
-        ? 'Welcome back'
-        : returnApp
-          ? `Continue to ${returnApp.name}`
-          : 'Sign in';
+    step === 'choose' ? 'Choose your account' : returning ? 'Welcome back' : 'Sign in';
   const footer =
     step === 'choose' ? (
       <button type="button" disabled={loading} onClick={chooseAnotherAccount}>
@@ -233,7 +227,7 @@ export function LoginPage(): ReactNode {
           : returning
             ? undefined
             : returnApp
-              ? 'Sign in with your aidenjang account.'
+              ? 'Use your aidenjang account to continue.'
               : greeting
       }
       returnApp={returnApp}

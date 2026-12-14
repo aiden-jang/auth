@@ -1,5 +1,4 @@
-import { APPS } from './apps';
-import type { ReturnApp } from './returnTo';
+import { APPS, type AppLink } from './apps';
 
 /*
  * Take the colour from APPS via `returnAppFor` only, never from a query parameter. A theme an attacker
@@ -71,7 +70,7 @@ export interface Theme {
 }
 
 /** The theme for a verified return app, or the house theme. */
-export function themeFor(app: ReturnApp | null): Theme {
+export function themeFor(app: { name: string; accent: string } | null): Theme {
   const source = (app?.accent ?? HOUSE_ACCENT) as Hex;
   let accent: Hex;
   try {
@@ -92,6 +91,16 @@ export function themeStyle(theme: Theme): Record<string, string> {
   return {
     '--color-accent': theme.accent,
     '--color-accent-ink': theme.accentInk,
+  };
+}
+
+export function appStyle(app: AppLink): Record<string, string> {
+  return {
+    ...themeStyle(themeFor(app)),
+    '--app-paper': app.paper,
+    '--app-border': app.border,
+    '--app-stroke': app.stroke,
+    '--app-fill': app.fill,
   };
 }
 

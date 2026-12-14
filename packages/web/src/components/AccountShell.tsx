@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { NavLink } from 'react-router-dom';
 import type { AccountSection } from '../lib/useAccountNavigation';
+import { LauncherArt } from './LauncherArt';
 import { AccountDetailsArt } from './AccountDetailsArt';
 import { MadeBy, Wordmark } from './AccountBrand';
 
@@ -24,6 +25,12 @@ export function AccountShell({
   children: ReactNode;
 }): ReactNode {
   const details = section === 'profile' || section === 'data';
+  const panelClass =
+    section === 'apps'
+      ? 'hub-panel app-catalog'
+      : details
+        ? 'hub-panel details-panel'
+        : 'hub-panel';
   const layout = legal ? 'legal-content' : 'hub-workspace';
   const Panel = legal ? 'article' : 'div';
   const links = (
@@ -53,7 +60,7 @@ export function AccountShell({
           id="account-content"
           tabIndex={-1}
           data-focus-fallback=""
-          className={legal ? 'legal-document' : details ? 'hub-panel details-panel' : 'hub-panel'}
+          className={legal ? 'legal-document' : panelClass}
           aria-labelledby={legal ? 'account-page-heading' : undefined}
         >
           <div className="hub-intro">
@@ -61,6 +68,7 @@ export function AccountShell({
               {title}
             </h1>
             {subtitle && <p>{subtitle}</p>}
+            {section === 'apps' && <LauncherArt />}
             {details && <AccountDetailsArt section={section} />}
           </div>
           {children}

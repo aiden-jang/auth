@@ -155,51 +155,6 @@
   letter-spacing: -0.025em;
   text-wrap: balance;
 }
-.hub-app-grid {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
-}
-.hub-app-link {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  min-height: 96px;
-  height: 100%;
-  padding: 18px;
-  background: var(--color-tile);
-  border: 1px solid var(--color-line);
-  border-radius: 14px;
-  overflow-wrap: anywhere;
-}
-.hub-app-link:hover {
-  background: #f1f5ff;
-  border-color: #acbfe9;
-}
-.hub-app-link .app-mark {
-  width: 42px;
-  height: 42px;
-  border-radius: 11px;
-}
-.hub-app-name {
-  display: block;
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 1.375;
-}
-.hub-app-tagline {
-  display: block;
-  margin-top: 5px;
-  color: var(--color-muted);
-  font-size: 11px;
-  line-height: 1.5;
-}
-.hub-app-link > .account-icon {
-  color: var(--color-muted);
-  width: 14px;
-  height: 14px;
-}
 .hub-shell button,
 .hub-shell input {
   min-height: 44px;
@@ -253,12 +208,6 @@
   }
   .hub-panel {
     padding: 26px;
-  }
-  .hub-app-link {
-    padding: 15px 12px;
-  }
-  .hub-app-tagline {
-    font-size: 10px;
   }
 }
 @media (max-width: 700px) {
@@ -316,32 +265,8 @@
   .hub-identity p {
     margin-top: 2px;
   }
-  .hub-app-grid {
-    gap: 10px;
-  }
-  .hub-app-link {
-    align-items: start;
-    min-height: 114px;
-    padding: 15px 13px;
-    border-radius: 12px;
-  }
-  .hub-app-link > span {
-    flex-direction: column;
-    align-items: start;
-    gap: 10px;
-  }
-  .hub-app-link .app-mark {
-    width: 36px;
-    height: 36px;
-    border-radius: 9px;
-  }
-  .hub-app-name {
-    font-size: 12px;
-  }
   .hub-logout .account-icon,
-  .hub-navigation .account-icon,
-  .hub-app-link > .account-icon,
-  .hub-app-tagline {
+  .hub-navigation .account-icon {
     display: none;
   }
   .hub-footer {
@@ -362,11 +287,5 @@
   .hub-navigation a {
     font-size: 11px;
     padding-inline: 7px;
-  }
-  .hub-app-link {
-    padding-inline: 10px;
-  }
-  .hub-app-name {
-    font-size: 11px;
   }
 }

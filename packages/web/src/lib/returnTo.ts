@@ -1,9 +1,6 @@
-import { APPS } from './apps';
+import { APPS, type AppLink } from './apps';
 
-export interface ReturnApp {
-  name: string;
-  accent: string;
-}
+export type ReturnApp = AppLink & { host: string };
 
 // Only allow redirects back to our own apps, so ?return_to can't be an open redirect.
 export function safeReturnTo(raw: string | null): string | null {
@@ -42,7 +39,7 @@ export function returnAppFor(raw: string | null): ReturnApp | null {
       const local = new URL(candidate.devUrl);
       return url.hostname === production.hostname || url.origin === local.origin;
     });
-    return app ? { name: app.name, accent: app.accent } : null;
+    return app ? { ...app, host: url.host } : null;
   } catch {
     return null;
   }

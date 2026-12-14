@@ -10,6 +10,9 @@
 @import './signup.css';
 @import './recovery.css';
 @import './account-pending.css';
+@import './apps.css';
+@import './destination.css';
+@import './logout.css';
 
 @font-face {
   font-family: 'DM Sans';

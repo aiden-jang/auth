@@ -54,7 +54,7 @@ export function AccountPage(): ReactNode {
   const navigation = useAccountNavigation();
   const [user, setUser] = useState<AuthUser | null>(null);
   const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState<string | null>(null);
+  const [loadError, setLoadError] = useState<Error | null>(null);
   const [loadAttempt, setLoadAttempt] = useState(0);
   const [changingPw, updateChangingPw] = useState(
     () => new URLSearchParams(window.location.search).get('password') === 'change',
@@ -143,7 +143,7 @@ export function AccountPage(): ReactNode {
           if (!active) return;
           if (!redirectIfSignedOut(error)) {
             setLoadError(
-              error instanceof Error ? error.message : 'Could not load your account. Try again.',
+              error instanceof Error ? error : new Error('Check your connection and try again.'),
             );
           }
         })

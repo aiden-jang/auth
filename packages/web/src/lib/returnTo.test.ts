@@ -1,5 +1,6 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { safeReturnTo } from './returnTo';
+import { APPS } from './apps';
+import { returnAppFor, safeReturnTo } from './returnTo';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -23,4 +24,23 @@ it('preserves ordinary web handoffs from a local sign-in', () => {
   expect(safeReturnTo('https://worth.aidenjang.com/lists')).toBe(
     'https://worth.aidenjang.com/lists',
   );
+});
+
+it.each(APPS)('shows only the $name host for a recognized destination', (app) => {
+  vi.stubGlobal('window', {
+    location: { origin: 'http://localhost:34110', hostname: 'localhost' },
+  });
+  for (const base of [app.url, app.devUrl]) {
+    const destination = returnAppFor(base + '/private?name=other#section');
+    expect(destination?.name).toBe(app.name);
+    expect(destination?.host).toBe(new URL(base).host);
+  }
+});
+
+it('keeps unrecognized destinations unbranded even on the shared domain', () => {
+  vi.stubGlobal('window', {
+    location: { origin: 'https://accounts.aidenjang.com', hostname: 'accounts.aidenjang.com' },
+  });
+  expect(returnAppFor('https://unknown.aidenjang.com/?name=worth')).toBeNull();
+  expect(returnAppFor('http://localhost:34300')).toBeNull();
 });

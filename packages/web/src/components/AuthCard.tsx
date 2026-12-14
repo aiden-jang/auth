@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import type { ReturnApp } from '../lib/returnTo';
-import { themeFor, themeStyle } from '../lib/theme';
+import { appStyle } from '../lib/theme';
+import { AppArt } from './AppArt';
 import { OutcomeArt, type Outcome } from './OutcomeArt';
 import { MailArt } from './MailArt';
 import { AppMark } from './AppMark';
@@ -50,9 +51,17 @@ export function AuthCard({
         <div className={outcome ? 'auth-sheet outcome' : 'auth-sheet'}>
           <div className="auth-intro">
             {returnApp && (
-              <div className="auth-destination" style={themeStyle(themeFor(returnApp))}>
+              <div
+                className="auth-destination"
+                data-app={returnApp.name}
+                style={appStyle(returnApp)}
+              >
                 <AppMark name={returnApp.name} />
-                <span translate="no">{returnApp.name}</span>
+                <span className="dest-copy" translate="no">
+                  <span className="dest-label">{returnApp.name}</span>
+                  <span className="dest-host">{returnApp.host}</span>
+                </span>
+                <AppArt name={returnApp.name} />
               </div>
             )}
             {outcome ? <OutcomeArt kind={outcome} /> : artwork && <MailArt />}

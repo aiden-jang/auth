@@ -1,73 +1,84 @@
-// The launcher list. Adding an app is one entry here, no page edits.
-
-export interface AppLink {
-  /** Display name, always lower case. apps.test.ts holds the line. */
-  name: string;
-  /** A few words on what it does, in the app's voice. */
-  tagline: string;
-  /** Production URL (custom domain). */
-  url: string;
-  /** Used instead of `url` when the account UI is itself on localhost. */
-  devUrl: string;
-  /** Accent colour: the launcher dot and the panel tint after ?return_to. The app's own hue, but a
-   *  tint that reads on this dark card. theme.test.ts holds the contrast floor. */
-  accent: string;
-}
-
-export const APPS: AppLink[] = [
+export const APPS = [
   {
     name: 'worth',
-    tagline: 'the good, the meh, the not again',
+    tagline: 'What you’ve tried',
     url: 'https://worth.aidenjang.com',
     devUrl: 'http://localhost:34300',
-    accent: '#e8dc9d',
+    accent: '#66744a',
+    paper: '#f5f6ef',
+    border: '#e0e4d5',
+    stroke: '#879470',
+    fill: '#dce4c8',
   },
   {
     name: 'owewell',
-    tagline: 'split bills, keep friends',
+    tagline: 'Split expenses',
     url: 'https://owewell.aidenjang.com',
     devUrl: 'http://localhost:30001',
-    // A lighter teal keeps owewell recognizable on the shared dark sign-in surface.
-    accent: '#8ac8c5',
+    accent: '#2c7e6e',
+    paper: '#eff8f6',
+    border: '#d7eae6',
+    stroke: '#529788',
+    fill: '#bce3d6',
   },
   {
     name: 'bloomnote',
-    tagline: 'say it with a garden',
+    tagline: 'Send a flower note',
     url: 'https://bloomnote.aidenjang.com',
     devUrl: 'http://localhost:32100',
-    accent: '#ff8fa3',
+    accent: '#ad526e',
+    paper: '#fff3f6',
+    border: '#f2dce3',
+    stroke: '#bc6885',
+    fill: '#f3c1d0',
   },
   {
     name: 'wherever',
-    tagline: 'decide where to eat now',
+    tagline: 'Pick a restaurant',
     url: 'https://wherever.aidenjang.com',
     devUrl: 'http://localhost:5173',
-    // The lime dot on its "W," icon. Keep it clear of mrrp's orange, or the two dots read as one.
-    accent: '#d7ff3e',
+    accent: '#ab5a2c',
+    paper: '#fff5ef',
+    border: '#f4dfd1',
+    stroke: '#c47950',
+    fill: '#ffdac0',
   },
   {
     name: 'mrrp',
-    tagline: "she's the cat, you look after her",
+    tagline: 'A room for two',
     url: 'https://mrrp.aidenjang.com',
     devUrl: 'http://localhost:30005',
-    accent: '#e0a03f',
+    accent: '#5a7d46',
+    paper: '#f3f7ee',
+    border: '#dfe8d8',
+    stroke: '#789165',
+    fill: '#dae8c9',
   },
   {
     name: 'iguess',
-    tagline: 'draw it, an AI guesses',
+    tagline: 'Draw and guess',
     url: 'https://iguess.aidenjang.com',
     devUrl: 'http://localhost:33100',
-    accent: '#a855f7',
+    accent: '#515fb7',
+    paper: '#f1f3ff',
+    border: '#dcdef9',
+    stroke: '#7481ce',
+    fill: '#c9d0ff',
   },
   {
     name: 'meanwhile.',
-    tagline: 'quakes, storms and aurora, live',
+    tagline: 'Live Earth events',
     url: 'https://meanwhile.aidenjang.com',
     devUrl: 'http://localhost:31600',
-    // Nearly grey on purpose. The app's whole palette is desaturated; there is no brighter hue.
-    accent: '#5b8fb0',
+    accent: '#436e9e',
+    paper: '#eff5fc',
+    border: '#d9e5f5',
+    stroke: '#618bbf',
+    fill: '#c1d7f5',
   },
-];
+] as const;
+
+export type AppLink = (typeof APPS)[number];
 
 /** True when the account UI is being served from a local dev origin. */
 function isLocalHost(): boolean {

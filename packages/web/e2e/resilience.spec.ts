@@ -1,4 +1,5 @@
 import { expect, test, type Page } from './fixtures';
+import { APPS } from '../src/lib/apps';
 import { contrast, type Hex } from '../src/lib/theme';
 
 const user = {
@@ -114,19 +115,61 @@ test('an account outage stays recoverable without pretending the session expired
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-test('logout waits for confirmation and offers a retry on failure', async ({ page }) => {
+test('retry restores all app links with visible descriptions and working icons', async ({
+  page,
+}) => {
+  await account(page);
   let unavailable = true;
-  await page.route('**/auth/logout', (route) =>
-    route.fulfill(
-      unavailable ? { status: 503, json: { error: 'UNAVAILABLE' } } : { json: { ok: true } },
-    ),
-  );
-  await page.goto('/logout');
-  await expect(page.getByRole('alert')).toContainText(/sign.*out|unavailable/i);
-  await expect(page).toHaveURL(/\/logout$/);
+  await page.route('**/auth/me', (route) => (unavailable ? route.abort() : route.fallback()));
+  await page.goto('/account');
+  const apps = page.getByRole('region', { name: 'Apps', exact: true });
+  await expect(page.getByRole('alert')).toContainText('Your apps couldn’t load');
+  await expect(apps).toHaveCount(0);
   unavailable = false;
   await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  const links = apps.getByRole('link');
+  await expect(links).toHaveCount(APPS.length);
+  await expect(page.getByRole('alert')).toHaveCount(0);
+  for (const app of APPS) {
+    const link = links.filter({ has: page.getByText(app.name, { exact: true }) });
+    await expect(link).toHaveAttribute('href', app.devUrl);
+    await expect(link.getByText(app.tagline, { exact: true })).toBeVisible();
+    const icon = link.locator('img.app-mark');
+    await expect(icon).toBeVisible();
+    await expect(icon).not.toHaveJSProperty('naturalWidth', 0);
+  }
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test('logout waits for confirmation and offers a retry on failure', async ({ page }) => {
+  let attempts = 0;
+  let release!: () => void;
+  const pending = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  await page.route('**/auth/logout', async (route) => {
+    if (++attempts === 1) {
+      await route.fulfill({ status: 503, json: { error: 'UNAVAILABLE' } });
+      return;
+    }
+    await pending;
+    await route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/logout');
+  const retry = page.getByRole('button', { name: 'Try again', exact: true });
+  await expect(page.getByRole('alert')).toContainText('You may still be signed in');
+  await expect(page).toHaveURL(/\/logout$/);
+  await retry.click();
+  try {
+    await expect(page.getByRole('status')).toContainText('Ending your session');
+    await expect(page.getByRole('alert')).toHaveCount(0);
+    await expect(retry).toHaveCount(0);
+    await expect(page).toHaveURL(/\/logout$/);
+  } finally {
+    release();
+  }
   await expect(page).toHaveURL(/\/login$/);
+  expect(attempts).toBe(2);
 });
 
 test('a failed passkey list is an error with a retry, never an empty account', async ({ page }) => {
@@ -531,6 +574,8 @@ test('an expired password reset offers a fresh link while service failures prese
     ),
   );
   await page.goto(`/reset-password?token=expired&return_to=${encodeURIComponent(returnTo)}`);
+  const destination = page.getByText(new URL(returnTo).host, { exact: true });
+  await expect(destination).toBeVisible();
   await page.getByLabel('New password', { exact: true }).fill('a fresh passphrase');
   await page.getByLabel('Confirm new password', { exact: true }).fill('a fresh passphrase');
   const submit = page.getByRole('button', { name: 'Set new password', exact: true });
@@ -563,6 +608,7 @@ test('an expired password reset offers a fresh link while service failures prese
   }
   await fresh.click();
   await expect(page.getByRole('button', { name: 'Send reset link', exact: true })).toBeVisible();
+  await expect(destination).toBeVisible();
   await expect(page.getByLabel('Email', { exact: true })).toHaveAttribute('autocomplete', 'email');
 });
 

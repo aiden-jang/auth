@@ -20,37 +20,6 @@
   height: 42px;
   border-radius: 11px;
 }
-.pending-apps .pending-rule {
-  height: 13px;
-  width: 47%;
-}
-.pending-apps .hub-app-link:nth-child(4n + 2) .pending-rule {
-  width: 60%;
-}
-.pending-apps .hub-app-link:nth-child(4n + 3) .pending-rule {
-  width: 69%;
-}
-.pending-apps .hub-app-link:nth-child(4n + 4) .pending-rule {
-  width: 57%;
-}
-.pending-apps .hub-app-link:nth-child(n) .pending-rule + .pending-rule {
-  height: 9px;
-  width: 81%;
-}
-.pending-apps .hub-app-link:nth-child(3n + 2) .pending-rule + .pending-rule {
-  width: 93%;
-}
-.pending-apps .hub-app-link:nth-child(3n + 3) .pending-rule + .pending-rule {
-  width: 87%;
-}
-.pending-apps .hub-app-link {
-  justify-content: flex-start;
-  gap: 15px;
-}
-.pending-apps .hub-app-link > div:last-child {
-  flex: 1;
-  max-width: 202px;
-}
 .pending-tools,
 .pending-device {
   display: flex;
@@ -118,22 +87,9 @@
   .pending-person {
     min-height: 38px;
   }
-  .pending-apps .hub-app-link {
-    flex-direction: column;
-    gap: 15px;
-  }
-  .pending-apps .hub-app-link > div:last-child {
-    width: 100%;
-  }
   .pending-logo {
     width: 36px;
     height: 36px;
-  }
-  .pending-apps .pending-rule + .pending-rule {
-    display: none;
-  }
-  .pending-apps .pending-rule {
-    height: 11px;
   }
   .pending-device {
     gap: 10px;

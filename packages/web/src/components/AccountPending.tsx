@@ -1,4 +1,6 @@
 import type { ReactNode } from 'react';
+import { ApiError } from '../lib/api';
+import { ConnectionArt } from './LauncherArt';
 import { APPS } from '../lib/apps';
 import type { useAccountNavigation } from '../lib/useAccountNavigation';
 import { AccountDetailsPending } from './AccountDetailsPending';
@@ -44,10 +46,10 @@ function Placeholders({ section }: { section: Navigation['selected']['id'] }): R
       <div className="hub-app-grid pending-apps">
         {APPS.map((app) => (
           <div key={app.name} className="hub-app-link">
-            <Skeleton className="pending-logo" />
-            <div>
-              <Skeleton className="pending-rule" />
-              <Skeleton className="pending-rule" />
+            <Skeleton className="placeholder-logo" />
+            <div className="pending-copy" style={{ width: `${app.name.length}ch` }}>
+              <Skeleton />
+              <Skeleton />
             </div>
           </div>
         ))}
@@ -99,13 +101,15 @@ export function AccountPending({
   onRetry,
 }: {
   navigation: Navigation;
-  error: string | null;
+  error: Error | null;
   onRetry: () => void;
 }): ReactNode {
   const { selected } = navigation;
+  const apps = selected.id === 'apps';
+  const networkFailure = error instanceof ApiError && error.code === 'NETWORK';
   return (
     <AccountShell
-      section={error ? undefined : selected.id}
+      section={error && !apps ? undefined : selected.id}
       title={selected.title}
       subtitle={selected.subtitle}
       navigation={<AccountNavigation navigation={navigation} />}
@@ -113,32 +117,40 @@ export function AccountPending({
     >
       {error ? (
         <div className="account-retry" role="alert">
-          <svg
-            width="86"
-            height="74"
-            viewBox="0 0 86 74"
-            fill="none"
-            strokeLinejoin="round"
-            strokeLinecap="round"
-            aria-hidden="true"
-          >
-            <g stroke="#3d5c8e" strokeWidth="1.6">
-              <rect x="10" y="12" width="49" height="36" rx="6" fill="#e4edff" />
-              <path d="M29 49v9m10-9v9m-18 0h26m-37-18h48" />
-              <circle cx="34" cy="44" r="1" />
-              <rect x="48" y="24" width="26" height="41" rx="5" fill="#cfdefa" />
-              <path d="M57 29h7m-5 31h4" />
-            </g>
-            <circle cx="68" cy="51" r="13" fill="white" />
-            <circle cx="68" cy="51" r="11" fill="#a55d2a" />
-            <path d="M68 45v7m0 4v.1" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
-          </svg>
-          <h2>We couldn’t load your {selected.id === 'devices' ? 'devices' : 'account'}</h2>
-          <p>
-            {error === 'Could not load your account. Try again.'
-              ? 'Check your connection and try again.'
-              : error}
-          </p>
+          {apps ? (
+            <>
+              <ConnectionArt />
+              <div className="retry-message">
+                <h2>Your apps couldn’t load</h2>
+                <p>{networkFailure ? 'Check your connection and try again.' : error.message}</p>
+              </div>
+            </>
+          ) : (
+            <>
+              <svg
+                width="86"
+                height="74"
+                viewBox="0 0 86 74"
+                fill="none"
+                strokeLinejoin="round"
+                strokeLinecap="round"
+                aria-hidden="true"
+              >
+                <g stroke="#3d5c8e" strokeWidth="1.6">
+                  <rect x="10" y="12" width="49" height="36" rx="6" fill="#e4edff" />
+                  <path d="M29 49v9m10-9v9m-18 0h26m-37-18h48" />
+                  <circle cx="34" cy="44" r="1" />
+                  <rect x="48" y="24" width="26" height="41" rx="5" fill="#cfdefa" />
+                  <path d="M57 29h7m-5 31h4" />
+                </g>
+                <circle cx="68" cy="51" r="13" fill="white" />
+                <circle cx="68" cy="51" r="11" fill="#a55d2a" />
+                <path d="M68 45v7m0 4v.1" stroke="white" strokeWidth="2.4" strokeLinecap="round" />
+              </svg>
+              <h2>We couldn’t load your {selected.id === 'devices' ? 'devices' : 'account'}</h2>
+              <p>{error.message}</p>
+            </>
+          )}
           <button className="btn-primary" type="button" onClick={onRetry}>
             <AccountIcon kind="refresh" /> Try again
           </button>

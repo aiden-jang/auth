@@ -37,11 +37,10 @@ describe('the app registry', () => {
     }
   });
 
-  it('keeps taglines short and lower-case, the way the launcher reads them', () => {
-    // Only the opening letter: "draw it, an AI guesses" should keep its acronym.
+  it('keeps the launcher descriptions short and in sentence case', () => {
     for (const app of APPS) {
-      expect(app.tagline.length, app.name).toBeLessThanOrEqual(34);
-      expect(app.tagline[0], app.name).toBe(app.tagline[0]?.toLowerCase());
+      expect(app.tagline, app.name).toMatch(/^[A-Z]/);
+      expect(app.tagline.length, app.name).toBeLessThanOrEqual(24);
       expect(app.tagline.endsWith('.'), app.name).toBe(false);
     }
   });

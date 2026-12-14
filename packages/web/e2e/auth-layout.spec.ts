@@ -24,9 +24,12 @@ test('remembered accounts lead to sign-in methods without losing a refused passw
   await expect(
     page.getByRole('heading', { name: 'Choose your account', exact: true }),
   ).toBeVisible();
+  const destination = page.getByText('bloomnote.aidenjang.com', { exact: true });
+  await expect(destination).toBeVisible();
   await expect(page.getByLabel('Email', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: /al•••@example\.test/ }).click();
   await expect(page.getByRole('heading', { name: 'Welcome back', exact: true })).toBeFocused();
+  await expect(destination).toBeVisible();
   await page.getByText('Use a password', { exact: true }).click();
   const username = page.locator('input[autocomplete="username"]');
   await expect(username).toHaveValue('alex@example.test');
@@ -81,15 +84,20 @@ test('the destination is visible while unfamiliar return links keep the shared i
   page,
 }) => {
   await page.goto('/login?return_to=https%3A%2F%2Fbloomnote.aidenjang.com%2Fmine');
-  await expect(
-    page.getByRole('heading', { name: 'Continue to bloomnote', exact: true }),
-  ).toBeVisible();
+  const destination = page.locator('.auth-destination');
+  const host = destination.getByText('bloomnote.aidenjang.com', { exact: true });
+  await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
+  await expect(destination.getByText('bloomnote', { exact: true })).toBeVisible();
+  await expect(host).toBeVisible();
   await expect(
     page.getByRole('link', { name: 'Continue with Google', exact: true }),
   ).toHaveAttribute('href', /return_to=https%3A%2F%2Fbloomnote\.aidenjang\.com%2Fmine/);
+  await page.getByRole('main').getByRole('link', { name: 'Create an account' }).click();
+  await expect(page.getByRole('heading', { name: 'Create your account' })).toBeVisible();
+  await expect(host).toBeVisible();
   await page.goto('/login?return_to=https%3A%2F%2Fevil.example%2F');
   await expect(page.getByRole('heading', { name: 'Sign in', exact: true })).toBeVisible();
-  await expect(page.locator('.auth-destination')).toHaveCount(0);
+  await expect(destination).toHaveCount(0);
 });
 
 test('account navigation preserves drafts, browser history, and the selected section on reload', async ({

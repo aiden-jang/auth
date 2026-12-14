@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { APPS, appHref } from '../lib/apps';
-import { AccountIcon } from './AccountIcon';
+import { appStyle } from '../lib/theme';
+import { AppArt } from './AppArt';
 import { AppMark } from './AppMark';
 
 export function AppLauncher(): ReactNode {
@@ -9,17 +10,34 @@ export function AppLauncher(): ReactNode {
       <ul className="hub-app-grid">
         {APPS.map((app) => (
           <li key={app.name}>
-            <a href={appHref(app)} className="hub-app-link">
-              <span className="flex min-w-0 items-center gap-3">
-                <AppMark name={app.name} />
-                <span className="min-w-0">
-                  <span translate="no" className="hub-app-name">
-                    {app.name}
-                  </span>
-                  <span className="hub-app-tagline">{app.tagline}</span>
+            <a
+              href={appHref(app)}
+              className="hub-app-link"
+              data-app={app.name}
+              style={appStyle(app)}
+            >
+              <AppMark name={app.name} />
+              <span className="launch-info">
+                <span translate="no" className="hub-app-name">
+                  {app.name}
+                  <svg
+                    className="tile-go"
+                    aria-hidden="true"
+                    width="14"
+                    height="14"
+                    viewBox="0 0 20 20"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="1.85"
+                  >
+                    <path d="m5 15 10-10M5 5h10v10" />
+                  </svg>
                 </span>
+                <span className="hub-app-tagline">{app.tagline}</span>
               </span>
-              <AccountIcon kind="arrow" />
+              <AppArt name={app.name} />
             </a>
           </li>
         ))}

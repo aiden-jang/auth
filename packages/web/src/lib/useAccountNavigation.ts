@@ -6,7 +6,7 @@ const sections = [
     hash: 'account-apps',
     label: 'Apps',
     title: 'Your apps',
-    subtitle: 'One account. A few good places to go.',
+    subtitle: 'One account. Seven apps.',
   },
   {
     id: 'profile',

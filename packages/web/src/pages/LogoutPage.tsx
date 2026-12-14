@@ -2,11 +2,13 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { authApi } from '../lib/api';
 import { safeReturnTo } from '../lib/returnTo';
 import { AuthCard, buttonClass } from '../components/AuthCard';
+import { AccountIcon } from '../components/AccountIcon';
+import { LogoutArt } from '../components/LogoutArt';
 import { announceSessionChange } from '../lib/sessionChanges';
 
 export function LogoutPage(): ReactNode {
   const [attempt, setAttempt] = useState(0);
-  const [error, setError] = useState<string | null>(null);
+  const [failed, setFailed] = useState(false);
   const request = useRef<{ attempt: number; promise: Promise<unknown> } | null>(null);
 
   useEffect(() => {
@@ -21,7 +23,7 @@ export function LogoutPage(): ReactNode {
         window.location.replace(safeReturnTo(returnTo) ?? '/login');
       })
       .catch(() => {
-        if (active) setError('Couldn’t sign you out. Your session may still be active. Try again.');
+        if (active) setFailed(true);
       });
     return () => {
       active = false;
@@ -29,27 +31,33 @@ export function LogoutPage(): ReactNode {
   }, [attempt]);
 
   return (
-    <AuthCard title={error ? 'Sign-out didn’t finish' : 'Signing out...'}>
-      {error ? (
-        <>
-          <p role="alert" className="mb-4 text-sm text-neg">
-            {error}
-          </p>
-          <button
-            type="button"
-            className={buttonClass}
-            onClick={() => {
-              setError(null);
-              setAttempt((value) => value + 1);
-            }}
-          >
-            Try again
-          </button>
-        </>
+    <AuthCard title={failed ? 'Sign-out failed' : 'Signing out'} bodyClassName="exit-session">
+      <p
+        id="exit-message"
+        className="auth-subtitle"
+        role={failed ? 'alert' : 'status'}
+        aria-atomic="true"
+      >
+        {failed
+          ? 'You may still be signed in to this browser.'
+          : 'Ending your session in this browser.'}
+      </p>
+      <LogoutArt failed={failed} />
+      {failed ? (
+        <button
+          type="button"
+          className={buttonClass}
+          aria-describedby="exit-message"
+          onClick={() => {
+            setFailed(false);
+            setAttempt((value) => value + 1);
+          }}
+        >
+          <AccountIcon kind="refresh" />
+          Try again
+        </button>
       ) : (
-        <p role="status" className="text-sm text-muted">
-          One moment.
-        </p>
+        <div className="exit-wait" aria-hidden="true" />
       )}
     </AuthCard>
   );

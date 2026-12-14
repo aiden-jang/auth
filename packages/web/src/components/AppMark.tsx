@@ -1,20 +1,7 @@
 import type { ReactNode } from 'react';
+import type { AppLink } from '../lib/apps';
 
-const icons: Record<string, string> = {
-  bloomnote: 'bloomnote',
-  mrrp: 'mrrp',
-  owewell: 'owewell',
-  wherever: 'wherever',
-  iguess: 'iguess',
-  'meanwhile.': 'everythingisfine',
-};
-
-export function AppMark({ name }: { name: string }): ReactNode {
-  return icons[name] ? (
-    <img className="app-mark" src={`/apps/${icons[name]}.svg`} alt="" aria-hidden />
-  ) : (
-    <span className="app-mark app-mark-letter" aria-hidden>
-      {name.slice(0, 1)}
-    </span>
-  );
+export function AppMark({ name }: { name: AppLink['name'] }): ReactNode {
+  const icon = name === 'meanwhile.' ? 'everythingisfine' : name;
+  return <img className="app-mark" src={`/apps/${icon}.svg`} alt="" width="46" height="46" />;
 }

@@ -101,7 +101,7 @@ export function SignupPage(): ReactNode {
       title="Create your account"
       subtitle={
         returnApp
-          ? 'Create your account, then head straight back.'
+          ? `You’ll return to ${returnApp.name.replace(/\.$/, '')} after signing up.`
           : 'One account for all of aidenjang’s apps.'
       }
       returnApp={returnApp}
