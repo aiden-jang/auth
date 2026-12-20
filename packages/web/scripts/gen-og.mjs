@@ -37,7 +37,6 @@ ${text('accounts.aidenjang.com', 83, 554, 20, '#a7b0bd')}
 <rect x="792" y="202" width="328" height="352" rx="36" fill="#edf1f7"/>
 <svg x="842" y="246" width="228" height="228" viewBox="0 0 512 512">${mark}</svg>
 </svg>`;
-writeFileSync(resolve(pub, 'og.svg'), svg);
 const png = new Resvg(svg, { font: { loadSystemFonts: false } }).render().asPng();
 writeFileSync(resolve(pub, 'og.png'), png);
-console.log(`wrote og.svg and og.png (1200x630, ${png.length.toLocaleString()} bytes)`);
+console.log(`wrote og.png (1200x630, ${png.length.toLocaleString()} bytes)`);

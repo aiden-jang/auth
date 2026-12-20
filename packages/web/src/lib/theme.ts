@@ -1,4 +1,4 @@
-import { APPS, type AppLink } from './apps';
+import type { AppLink } from './apps';
 
 /*
  * Take the colour from APPS via `returnAppFor` only, never from a query parameter. A theme an attacker
@@ -103,6 +103,3 @@ export function appStyle(app: AppLink): Record<string, string> {
     '--app-fill': app.fill,
   };
 }
-
-/** Exported so the contrast tests cover every accent the launcher can hand this page. */
-export const APP_ACCENTS = APPS.map((app) => ({ name: app.name, accent: app.accent as Hex }));

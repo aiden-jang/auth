@@ -25,7 +25,6 @@ describe('the app registry', () => {
   });
 
   it('writes every accent as a six-digit hex', () => {
-    // theme.ts throws on anything else, and that takes the whole login page down.
     for (const app of APPS) {
       expect(app.accent, app.name).toMatch(/^#[0-9a-f]{6}$/);
     }

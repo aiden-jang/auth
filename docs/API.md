@@ -1,12 +1,9 @@
-# auth API
+# Accounts API
 
-The auth service (`packages/api`) is one shared Cloudflare Worker that owns identity for all of my
-apps: the `/auth/*` API plus the login/account UI. Every app trusts it.
-
-Each app is its own Worker on its own origin in its own repo. An app validates a request by
-forwarding the session cookie to this service and consuming `@aidenjang/auth-client`; the apps
-never talk to each other. The consuming repositories own their current adoption. See "Adding another app"
-below for the integration pattern.
+The [Accounts Worker](../packages/api) serves the identity API and account interface.
+Participating apps forward the session cookie from their own Workers using
+[`@aidenjang/auth-client`](../packages/client). See the [platform overview](../PLATFORM.md)
+for app-specific access models and [Adding another app](#adding-another-app) for integration steps.
 
 ## Base URLs
 
@@ -17,9 +14,9 @@ below for the integration pattern.
 ## Auth model
 
 - Login and register set the session cookie **`platform_session`** (httpOnly, `SameSite=Lax`),
-  scoped to `COOKIE_DOMAIN` (`.aidenjang.com`) so one login is valid across every
-  `*.aidenjang.com` app.
-- Apps never call the auth service from the browser. Instead:
+  scoped to `COOKIE_DOMAIN` (`.aidenjang.com`) in production. Sibling hosts receive this cookie
+  even when their apps use independent sessions.
+- Participating apps normally resolve sessions on the server.
   - Sign-in / sign-out are **full-page redirects** to the auth origin (`/login`, `/logout`
     with a `return_to`), so the cookie is set by a top-level navigation.
   - An app validates a request **server-side** by forwarding the incoming cookie to the auth

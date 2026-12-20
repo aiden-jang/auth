@@ -62,7 +62,8 @@ path. A failed request never manufactures an empty list or a successful credenti
 `lib/returnTo.ts` validates redirects; the server enforces the matching boundary in `auth/google.ts`.
 Return context survives sign-in and email flows, including password-manager links. App colors and
 labels come from the verified registry and identify the destination. Primary actions use the shared
-Accounts blue. `AppMark` maps known app names to bundled icons and uses a letter for unknown names.
+Accounts blue. `AppMark` loads bundled icons for registered apps.
+Unrecognized destinations receive no app branding.
 
 ## Validation and deployment
 

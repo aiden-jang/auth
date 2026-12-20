@@ -1,6 +1,6 @@
 # Accounts API deployment
 
-The routine path is a verified PR merged to main. CI downloads the web bundle that passed checks,
+A push to main triggers the deployment workflow. CI downloads the web bundle that passed checks,
 applies pending migrations to `aidenjang-identity`, then deploys `aidenjang-auth`. It stops if migration
 application fails. The existing GitHub token needs both Workers script editing and D1 editing.
 
@@ -8,7 +8,8 @@ For the complete process and rollback, see [the deployment checklist](../../docs
 
 ## Configuration
 
-Bindings and the custom domain live in `wrangler.toml`. Local secrets belong in ignored `.dev.vars`.
+Bindings and the custom domain live in `wrangler.toml`. For local testing, copy [the optional template](.env.example)
+to `.dev.vars` in the same directory and use test credentials.
 Production secrets are managed in the Worker dashboard or an authenticated Wrangler session; never
 extract a saved credential or paste a secret in a command history.
 

@@ -30,9 +30,6 @@ npm-debug.log*
 # Test / coverage
 coverage/
 
-# Prisma
-packages/server/prisma/*.db
-
 # Wrangler local state (miniflare D1/DO/KV)
 .wrangler/
 
@@ -44,6 +41,8 @@ playwright-report/
 # per-machine permission grants with absolute paths in them.
 .claude/settings.local.json
 
-# Generated review output; authored references and curated README images stay tracked.
+# Local design reviews and generated captures
+/.impeccable/
+/docs/screenshots/
 /docs/ui-qa/
 /docs/ui-review/

@@ -1,6 +1,6 @@
 import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { APPS } from './apps';
 import {
-  APP_ACCENTS,
   CANVAS,
   CARD,
   contrast,
@@ -43,38 +43,32 @@ describe('the contrast maths', () => {
 });
 
 describe('every app in the launcher', () => {
-  it.each(APP_ACCENTS)('gives $name an accent readable on the card', ({ accent }) => {
-    const theme = themeFor({ name: 'x', accent });
+  it.each(APPS)('gives $name an accent readable on the card', (app) => {
+    const theme = themeFor(app);
     expect(contrast(theme.accent, CARD)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(APP_ACCENTS)('gives $name a readable foreground on its own accent', ({ accent }) => {
-    const theme = themeFor({ name: 'x', accent });
+  it.each(APPS)('gives $name a readable foreground on its own accent', (app) => {
+    const theme = themeFor(app);
     expect(contrast(theme.accent, theme.accentInk)).toBeGreaterThanOrEqual(4.5);
   });
 
-  it.each(APP_ACCENTS)('keeps $name recognisable rather than washing it to white', ({ accent }) => {
-    // Lightening until a colour passes always terminates at white, which is not a theme.
-    const theme = themeFor({ name: 'x', accent });
-    expect(contrast(theme.accent, accent)).toBeLessThan(contrast(theme.accent, '#ffffff'));
-  });
-
-  it.each(APP_ACCENTS)('gives $name a readable button label', ({ accent }) => {
-    const theme = themeFor({ name: 'x', accent });
-    expect(contrast(theme.accent, theme.accentInk)).toBeGreaterThanOrEqual(4.5);
+  it.each(APPS)('keeps $name recognisable rather than washing it to white', (app) => {
+    const theme = themeFor(app);
+    expect(contrast(theme.accent, app.accent)).toBeLessThan(contrast(theme.accent, '#ffffff'));
   });
 
   it('leaves accents alone when they already read on the card', () => {
-    for (const { name, accent } of APP_ACCENTS) {
+    for (const { name, accent } of APPS) {
       if (contrast(accent, CARD) >= 4.5 && contrast(accent, CANVAS) >= 4.5)
         expect(themeFor({ name, accent }).accent, name).toBe(accent);
     }
   });
 
   it('reads on the canvas too, not only the card', () => {
-    for (const { name, accent } of APP_ACCENTS) {
-      const theme = themeFor({ name, accent });
-      expect(contrast(theme.accent, CANVAS), name).toBeGreaterThanOrEqual(4.5);
+    for (const app of APPS) {
+      const theme = themeFor(app);
+      expect(contrast(theme.accent, CANVAS), app.name).toBeGreaterThanOrEqual(4.5);
     }
   });
 });

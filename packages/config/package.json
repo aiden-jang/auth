@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Shared tsconfig, eslint, and prettier config for every app and package in the monorepo.",
+  "description": "Shared TypeScript and ESLint configuration for the workspace.",
   "exports": {
     "./tsconfig.base.json": "./tsconfig.base.json",
     "./eslint": "./eslint.config.js"

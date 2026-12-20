@@ -16,7 +16,6 @@ const targets = [
   ['icon-32.png', 32, svg],
   ['apple-touch-icon.png', 180, fullBleed],
   ['icon-192.png', 192, svg],
-  ['icon-512.png', 512, fullBleed],
 ];
 
 for (const [name, size, source] of targets) {

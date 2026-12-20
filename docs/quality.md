@@ -1,47 +1,37 @@
 # Quality checks
 
-Run `pnpm run verify` before committing. [Contributing](../CONTRIBUTING.md)
-describes the repository gates and local setup. Browser journeys use disposable
-local data; they must not create production records.
+Run `pnpm run verify` before committing. Use the narrower commands while iterating.
 
-For interface changes, compare desktop and phone views with the [design guide](../DESIGN.md).
-Inspect keyboard focus, reduced motion, long content and empty/loading/error states.
-Automated accessibility scans and browser emulation do not establish physical-device
-behavior, native sharing or spoken screen-reader output. State unavailable checks.
+| Command                                     | Coverage                                                                                                                         |
+| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `pnpm run verify:fast`                      | Types, lint, unused code, CSS variables, size, comments, documentation, migrations, formatting, dependency audit and guard tests |
+| `pnpm run verify:core`                      | Fast checks plus builds, unused CSS classes and unit tests                                                                       |
+| `pnpm --filter @aidenjang/auth-web run e2e` | Desktop Chromium and phone-sized WebKit journeys                                                                                 |
 
-Curated README images live in `docs/screenshots/`. They show the approved light Accounts
-layout in WebKit with synthetic data and reduced motion. The captures use the Google sign-in
-option and omit the security challenge. Each image includes source metadata.
+Playwright starts a local Worker, applies local migrations and starts Vite. Keep ports 34100
+and 34110 free. The production-build tests use a stub for the challenge widget. Account
+journeys use local development settings and read disposable email links from the Worker log.
+Keep production credentials and real accounts out of these tests.
 
-The account and legal continuation is shown in the [desktop account](screenshots/account-desktop.png),
-[phone account](screenshots/account-phone.png), [desktop privacy](screenshots/privacy-desktop.png)
-and [phone terms](screenshots/terms-phone.png) views. These captures use synthetic account details.
-The legal browser checks follow the contents links on desktop and phone. Account journeys cover
-profile editing, password changes, passkeys, device management, export and deletion through their
-existing controls.
+## Interface and device checks
 
-## Previous redesign review
+Use the [interface guide](DESIGN.md) to compare desktop and phone layouts. Check keyboard
+focus, reduced motion, long text, empty lists, loading states and recovery after a failed request.
 
-- All 12 resting screens had zero axe violations and no horizontal overflow at widths
-  (320px, 390px, 768px and 1440px).
-- The fresh visual review covered 32 desktop and phone captures. A later callback fix
-  received a `ship` verdict with the listed fix resolved, using four additional captures.
-  Review sizes were (1024px desktop and 390px phone).
-- All 468 unit tests and six guard tests passed. The production build and dead-class
-  check passed.
-- All 140 browser checks passed across Chromium desktop and WebKit iPhone 13 emulation.
-  Six targeted callback, deletion and signup checks also passed in both browsers.
-- A follow-up update to Hono 4.13.16 cleared the dependency advisories. The security
-  audit reported no known vulnerabilities, and `pnpm run verify` passed after the update.
+For changes involving native behavior, use a disposable account on a physical device.
 
-The Impeccable detector could not run because its bundled engine was unavailable.
-The screenshot review and automated browser checks do not establish physical-device
-behavior, native sharing or spoken screen-reader output.
+- Follow a sign-in link from an app. Check the destination, autofill, keyboard, challenge,
+  provider cancellation and passkey prompt. Confirm that a successful sign-in returns to the app.
+- Open a reset link from the mail app and check that the old password stops working.
+- Navigate the legal pages with VoiceOver or TalkBack. Check heading focus and contents links.
+- Revoke a second session and verify access ends on that device. Check the downloaded export
+  and confirm the distinction between identity deletion and app data before testing deletion.
+
+Record the device, browser, result and any checks left untested. Browser emulation alone
+cannot verify native prompts, screen-reader speech or email delivery.
 
 ## Review artifacts
 
-Keep generated screenshot sets, videos, traces and run reports in ignored
-`test-results/` output or a temporary local directory. CI artifacts should expire.
-Commit authored design references and a small curated set of README images only;
-keep runtime and installation assets separate. Earlier audit records remain in Git
-history. Use synthetic data and remove private information from shared evidence.
+Keep screenshots, traces and reports in ignored `test-results/` directories or temporary storage.
+Use synthetic data. Exclude credentials, cookies, account exports and email links from shared
+evidence. See [observability](OBSERVABILITY.md) for safe error reporting.
