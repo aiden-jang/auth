@@ -160,6 +160,14 @@ App logout revokes only the corresponding child and pending browser flows. Use t
 `/logout` confirmation for browser-wide sign-out. Parent expiry, device revocation, password
 reset or account deletion invalidate linked sessions even if an app cookie remains.
 
+### Legacy lookup retirement
+
+In dual mode, a server may send `X-Accounts-Client` with its registered name and version
+(e.g. `worth/0.3.0`). Only fixed known values enter the aggregate counter. After
+[retirement](SESSION-ROLLOUT.md), `GET /auth/me` returns 410 and never resolves an identity.
+Accounts continues to use its own host-only credential. App logout has no effect on
+another app's session, even when both point to the same user.
+
 ## Anonymous analytics
 
 `POST /api/analytics` accepts at most 256 bytes with an exact same-origin `Origin`.

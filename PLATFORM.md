@@ -27,6 +27,8 @@ application counters do not replace provider quotas or billing controls.
 
 ## Shared sign-in
 
+[Rollout order, identity changes and retirement](docs/SESSION-ROLLOUT.md) apply to Worth, Bloomnote, mrrp and Owewell.
+
 Accounts sets a host-only `__Host-accounts` cookie. Participating apps can adopt
 [isolated sign-in](docs/API.md#adding-another-app) one at a time. An explicit choice in
 Accounts authorizes a single app. Its Worker redeems a short-lived code over a private

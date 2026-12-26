@@ -6,7 +6,15 @@ import { createDb } from '../db/client.js';
 import { credentials, securityEvents, sessions, users } from '../db/schema.js';
 import { verifyPassword } from '../auth/password.js';
 import { validateLegacySession, validateSession } from '../auth/session.js';
-import { centralToken, clearSessionCookie, legacyToken } from '../auth/cookie.js';
+import { writeEvent } from '../events.js';
+import { sessionClient } from '../../../shared/sessionClients.js';
+import {
+  expireLegacy,
+  legacyEnabled,
+  centralToken,
+  clearSessionCookie,
+  legacyToken,
+} from '../auth/cookie.js';
 import { sudoUntil } from '../auth/stepUp.js';
 import {
   MIN,
@@ -23,11 +31,22 @@ const app = new Hono<Env2>();
 
 app.get('/auth/me', async (c) => {
   const token = legacyToken(c);
+  if (token) {
+    // This optional SDK tag is untrusted telemetry. Never use it to grant access.
+    const tag = /^([a-z]+)\/(0\.3\.0)$/.exec(c.req.header('X-Accounts-Client') ?? '');
+    if (tag?.[1] && sessionClient(tag[1])) writeEvent(c.env, 'legacy_lookup', tag[1], tag[2]);
+    else writeEvent(c.env, 'legacy_lookup', 'unknown', 'unknown');
+  }
+  if (!legacyEnabled(c.env)) {
+    if (token !== undefined) expireLegacy(c);
+    return c.json({ error: 'LEGACY_RETIRED' }, 410);
+  }
   const user = token ? await validateLegacySession(createDb(c.env), token) : null;
   return user ? c.json({ user }) : unauthenticated(c);
 });
 
 app.get('/auth/central/me', async (c) => {
+  if (!legacyEnabled(c.env) && legacyToken(c) !== undefined) expireLegacy(c);
   const token = centralToken(c);
   if (!token) return unauthenticated(c);
   const db = createDb(c.env);

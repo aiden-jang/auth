@@ -18,6 +18,7 @@ export default {
       ...env,
       APP_URL: accountsOrigin,
       COOKIE_DOMAIN: '.aidenjang.com',
+      LEGACY_SESSIONS: 'retired',
       TURNSTILE_SECRET: '',
       RESEND_API_KEY: '',
     };

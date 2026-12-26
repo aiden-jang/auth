@@ -100,6 +100,12 @@ describe('starting app sign-in', () => {
     send.mockResolvedValueOnce(Response.json({ request: handle + '&other=bad' }));
     await expect(startAppSignIn(accountsOrigin)).rejects.toThrow('Cannot start');
     expect(link.click).toHaveBeenCalledOnce();
+    await expect(startAppSignIn(accountsOrigin, '//other.test')).rejects.toThrow(TypeError);
+    await startAppSignIn(accountsOrigin, '/saved#draft');
+    expect(send).toHaveBeenLastCalledWith(
+      appOrigin + '/auth/start',
+      expect.objectContaining({ body: JSON.stringify({ returnTo: '/saved#draft' }) }),
+    );
   });
 
   it.each([

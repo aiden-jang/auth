@@ -24,6 +24,8 @@ GitHub runs dependency, CodeQL, and secret scans, with push protection enabled. 
   apart, so apps still on it read an outage as signed out.
 - Per-IP rate limiting on auth actions (login/register/verify) via a Durable Object.
 
+[Legacy retirement](SESSION-ROLLOUT.md) disables validation and issuance together. Retiring a domain cookie requires expiring the original domain and path in browsers and invalidating its server-side access.
+
 ## Step-up re-authentication
 
 A session cookie proves who you were when you signed in, not that you are still at the keyboard.

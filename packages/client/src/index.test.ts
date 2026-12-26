@@ -153,6 +153,19 @@ describe('resolving the session', () => {
 });
 
 describe('resolving the session with an outage kept separate', () => {
+  test('tags legacy lookups with only the fixed client and SDK version', async () => {
+    const seen: Headers[] = [];
+    vi.stubGlobal('fetch', async (_url: URL, init: RequestInit) => {
+      seen.push(new Headers(init.headers));
+      return Response.json({ user: ME });
+    });
+    const legacy = request('platform_session=tok');
+    await resolveSession(legacy, ACCOUNTS, 'worth');
+    await resolveSession(legacy, ACCOUNTS, 'private-link' as 'worth');
+    await resolveSession(legacy, ACCOUNTS);
+    expect(seen.map((h) => h.get('X-Accounts-Client'))).toEqual(['worth/0.3.0', null, null]);
+  });
+
   test('vouches for a user the account service confirms', async () => {
     stubFetch(() => Response.json({ user: ME, sudoUntil: null }));
     expect(await resolveSession(request('platform_session=tok'), ACCOUNTS)).toEqual({

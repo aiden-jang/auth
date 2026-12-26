@@ -21,6 +21,11 @@ The SDK preserves `signed-in`, `signed-out` and `unavailable` as separate outcom
 release is independent of the service. The [API contract](docs/API.md) covers browser
 origin restrictions, private bindings and migration.
 
+Legacy usage is counted by an allowlisted client and SDK version. Missing and invalid tags
+share an unknown bucket. The tag never authenticates a caller. After the
+[observation period](docs/SESSION-ROLLOUT.md), the retirement switch disables legacy
+issuance and validation. The app and central session tables keep the same ownership model.
+
 ## API ownership
 
 | Module                | Owns                                                                                          |

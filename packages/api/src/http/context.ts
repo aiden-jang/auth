@@ -1,7 +1,7 @@
 import type { Context } from 'hono';
 import { safeAppRedirect } from '../auth/google.js';
 import { and, desc, eq } from 'drizzle-orm';
-import { centralToken, legacyToken, setSessionCookie } from '../auth/cookie.js';
+import { legacyEnabled, centralToken, legacyToken, setSessionCookie } from '../auth/cookie.js';
 import type { Env } from '../env.js';
 import type { DB } from '../db/client.js';
 import { credentials, securityEvents } from '../db/schema.js';
@@ -110,7 +110,11 @@ export function link(env: Env, path: string, token: string, returnTo?: string): 
 export const sessionMeta = (c: Ctx): SessionMeta => {
   const cf = c.req.raw.cf as { city?: string; country?: string } | undefined;
   const location = [cf?.city, cf?.country].filter(Boolean).join(', ') || null;
-  return { device: deviceLabel(c.req.header('user-agent')), location };
+  return {
+    issueLegacy: legacyEnabled(c.env),
+    device: deviceLabel(c.req.header('user-agent')),
+    location,
+  };
 };
 
 export const publicUser = (u: {

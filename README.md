@@ -38,6 +38,7 @@ See [provider configuration](packages/api/DEPLOY.md) for optional local settings
 
 Use the [app-session adapter](packages/client) for app-specific sign-in through Accounts.
 Each app keeps its own host-only credential and checks it through its assigned Worker binding.
+See the [rollout and retirement checks](docs/SESSION-ROLLOUT.md) before switching an app.
 Existing clients can still use `platform_session` for identity lookup during migration.
 Handle `signed-in`, `signed-out` and `unavailable` separately so an outage preserves the user’s work.
 Review the [trust boundary](ARCHITECTURE.md) and [integration steps](docs/API.md#adding-another-app).

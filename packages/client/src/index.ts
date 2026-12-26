@@ -47,13 +47,17 @@ export type SessionOutcome =
 export async function resolveSession(
   request: Request,
   authBaseUrl: string,
+  client?: 'worth' | 'bloomnote' | 'mrrp' | 'owewell',
 ): Promise<SessionOutcome> {
   const cookie = sessionCookie(request);
   if (!cookie) return { state: 'signed-out' };
 
   let res: Response;
   try {
-    res = await fetch(new URL(ME_PATH, authBaseUrl), { headers: { cookie } });
+    const headers: Record<string, string> = { cookie };
+    if (client && ['worth', 'bloomnote', 'mrrp', 'owewell'].includes(client))
+      headers['X-Accounts-Client'] = client + '/0.3.0';
+    res = await fetch(new URL(ME_PATH, authBaseUrl), { headers, redirect: 'manual' });
   } catch {
     return { state: 'unavailable' };
   }

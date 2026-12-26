@@ -62,6 +62,8 @@ Test both Google callback destinations with synthetic accounts, including a link
 that differs from the Accounts email. Use two browser profiles for revocation. Check synced
 keys, cancellation and phone-assisted sign-in on iOS Safari and Android Chrome.
 
+Follow the [rollout guide](../../docs/SESSION-ROLLOUT.md) for staged consumer checks and the LEGACY_SESSIONS switch.
+
 The local Worker accepted both PBKDF2 work factors. Its wall times include host scheduling
 and cannot establish a production CPU budget. No Wasm verifier ships in this release.
 

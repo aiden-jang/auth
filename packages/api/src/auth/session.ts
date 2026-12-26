@@ -23,6 +23,7 @@ export interface IssuedSession {
 }
 
 export interface SessionMeta {
+  issueLegacy?: boolean;
   device?: string | null;
   location?: string | null;
 }
@@ -41,14 +42,14 @@ export async function createSession(
   },
 ): Promise<IssuedSession> {
   const token = generateToken();
-  const legacyToken = generateToken();
+  const legacyToken = meta.issueLegacy === false ? '' : generateToken();
   const id = await hashToken(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
   await db.insert(sessions).values({
     id,
     kind: 'central',
-    legacyId: await hashToken(legacyToken),
+    legacyId: legacyToken ? await hashToken(legacyToken) : null,
     userId,
     expiresAt,
     device: meta.device ?? null,

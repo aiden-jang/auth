@@ -117,7 +117,10 @@ export function PrivacyPage(): ReactNode {
       <Section heading="Cookies and analytics">
         Essential cookies keep you signed in and protect Google and passkey sign-in. Apps that use
         separate sign-in cookies can read your account ID, display name, email and email
-        verification status when you confirm access. Signing out of Accounts ends connected app
+        verification status when you confirm access. During the transition, a separate cookie shared
+        across aidenjang.com lets older apps check your identity. We count those checks by app and
+        software version without recording your account ID or page address. Signing out of one
+        upgraded app leaves other apps signed in. Signing out of Accounts ends connected app
         sessions in this browser. Recent-account email hints and a passkey-use hint stay on this
         device. You can forget a recent account from the sign-in screen. App analytics are
         cookieless aggregate counters. We send fixed page categories and action names, without

@@ -2,6 +2,8 @@
 
 Use `@aidenjang/auth-client/app-session` for an app with its own host-only session. The package root still exports `getSessionUser` and `resolveSession` for legacy consumers. Choose a single session protocol per deployment. Falling back to a domain cookie after a failed app lookup would bypass app logout.
 
+During migration, call `resolveSession(request, accountsOrigin, 'worth')` with your registered client in legacy mode. The optional third argument includes only the client name and SDK version in the legacy lookup header. For isolated sign-in, `startAppSignIn(accountsOrigin, '/saved#draft')` accepts a local destination override. Omitting it captures the current path, query and fragment.
+
 ## Worker setup
 
 Register the exact HTTPS app origin and `/auth/callback` with Accounts. Give the app Worker a private Service Binding to its own Accounts entrypoint. The entrypoint identifies the client. Keep service calls out of public routes and browser code. For example, Worth uses this Wrangler configuration.

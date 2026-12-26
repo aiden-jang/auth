@@ -12,15 +12,27 @@ test('keeps browser credentials on their own HTTPS hosts and honors both logout 
   // Keep the browser's normal HTTPS cookie jar. All traffic, including redirects, stays local.
   await context.setOffline(true);
   const leaks: string[] = [];
+  const publicSites = [
+    'https://aidenjang.com',
+    'https://www.aidenjang.com',
+    'https://wherever.aidenjang.com',
+    'https://iguess.aidenjang.com',
+    'https://meanwhile.aidenjang.com',
+  ];
   await context.route('**/*', async (route) => {
     const req = route.request();
     const url = new URL(req.url());
-    if (![accounts, worth, bloom].includes(url.origin)) return route.abort();
     const headers = await req.allHeaders();
     // WebKit can hide HttpOnly cookies from intercepted request headers.
     const cookie =
       headers.cookie ??
       (await context.cookies(url.href)).map((c) => c.name + '=' + c.value).join('; ');
+    if (publicSites.includes(url.origin))
+      return route.fulfill({
+        contentType: 'text/html',
+        body: cookie ? 'received cookie' : 'public',
+      });
+    if (![accounts, worth, bloom].includes(url.origin)) return route.abort();
     if (
       url.origin === accounts &&
       [url.href, headers.referer, req.postData()].some((x) => x?.includes('private-marker'))
@@ -102,6 +114,14 @@ test('keeps browser credentials on their own HTTPS hosts and honors both logout 
       },
     ]);
   await checkCookie(accounts, 'accounts');
+  for (const host of [
+    'https://mrrp.aidenjang.com',
+    'https://owewell.aidenjang.com',
+    worth,
+    bloom,
+  ]) {
+    expect((await context.cookies(host)).map((c) => c.name)).toEqual([]);
+  }
   const signIn = async (origin: string) => {
     const url = origin + '/private?key=private-marker#local';
     await page.goto(url);
@@ -122,6 +142,10 @@ test('keeps browser credentials on their own HTTPS hosts and honors both logout 
     await expect(page).toHaveURL(url);
     await expect(page.locator('body')).toHaveText('signed-in');
   };
+  for (const site of publicSites) {
+    await page.goto(site);
+    await expect(page.locator('body')).toHaveText('public');
+  }
   await signIn(worth);
   await signIn(bloom);
   await checkCookie(accounts, 'accounts');

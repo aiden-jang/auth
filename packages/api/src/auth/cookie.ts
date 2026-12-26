@@ -7,6 +7,18 @@ export const SESSION_COOKIE = '__Host-accounts';
 const LOCAL_COOKIE = 'accounts_local';
 const LEGACY_COOKIE = 'platform_session';
 
+export function legacyEnabled(env: Env) {
+  return env.LEGACY_SESSIONS === undefined || env.LEGACY_SESSIONS === 'dual';
+}
+
+export function expireLegacy<E extends { Bindings: Env }>(c: Ctx<E>): void {
+  deleteCookie(c, LEGACY_COOKIE, {
+    path: '/',
+    secure: isSecureRequest(c),
+    ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
+  });
+}
+
 /*
  * Generic, not a fixed alias: Hono's Context is invariant in its env, so a concrete
  * `Context<{ Bindings: Env }>` rejects every call once the app declares any Variables.
@@ -66,6 +78,10 @@ export function setSessionCookie<E extends { Bindings: Env }>(
     expires: session.expiresAt,
   } as const;
   setCookie(c, secure ? SESSION_COOKIE : LOCAL_COOKIE, session.token, options);
+  if (!legacyEnabled(c.env) || !session.legacyToken) {
+    if (legacyToken(c) !== undefined) expireLegacy(c);
+    return;
+  }
   setCookie(c, LEGACY_COOKIE, session.legacyToken, {
     ...options,
     ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
@@ -98,11 +114,7 @@ export function clearChallengeCookie<E extends { Bindings: Env }>(c: Ctx<E>, nam
 export function clearSessionCookie<E extends { Bindings: Env }>(c: Ctx<E>): void {
   const secure = isSecureRequest(c);
   deleteCookie(c, secure ? SESSION_COOKIE : LOCAL_COOKIE, { path: '/', secure });
-  deleteCookie(c, LEGACY_COOKIE, {
-    path: '/',
-    secure,
-    ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
-  });
+  expireLegacy(c);
 }
 
 export { getCookie };

@@ -300,15 +300,18 @@ export function createAppSession(options: AppSessionOptions) {
 /** Invoke on explicit user action. Only the browser can see the fragment. */
 export async function startAppSignIn(
   accountsOrigin = 'https://accounts.aidenjang.com',
+  returnTo?: string,
 ): Promise<void> {
   if (!accountsOrigin.startsWith('https://') || new URL(accountsOrigin).origin !== accountsOrigin)
     throw new TypeError('Invalid Accounts origin');
   const { origin, pathname, search, hash } = window.location;
+  const local = destination(returnTo ?? pathname + search + hash, origin);
+  if (!local) throw new TypeError('Invalid local destination');
   const response = await fetch(origin + '/auth/start', {
     method: 'POST',
     credentials: 'same-origin',
     headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-    body: JSON.stringify({ returnTo: pathname + search + hash }),
+    body: JSON.stringify({ returnTo: local }),
     redirect: 'error',
     referrerPolicy: 'origin',
   });
