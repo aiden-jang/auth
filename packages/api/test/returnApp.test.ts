@@ -14,9 +14,8 @@ describe('naming the app somebody was trying to reach', () => {
     expect(returnAppName('https://bloomnote.aidenjang.com')).toBe('bloomnote');
   });
 
-  it('does not need a list of apps to keep up with', () => {
-    // The point of deriving it: an app added to the hub reads correctly with no change here.
-    expect(returnAppName('https://somethingnew.aidenjang.com')).toBe('somethingnew');
+  it('does not name an unregistered subdomain', () => {
+    expect(returnAppName('https://somethingnew.aidenjang.com')).toBeNull();
   });
 
   it('says nothing for the accounts page itself', () => {

@@ -89,9 +89,16 @@ describe('a passkey belongs to one account', () => {
     expect(await labelOf(id)).toBeUndefined();
   });
 
-  /* Removing the last one is allowed on purpose: the emailed link is always a way back in, and
-     refusing would make a lost device impossible to clean up. */
-  it('lets the last one go', async () => {
+  it('keeps one credential when two removals race on a passkey-only account', async () => {
+    const mine = await seedUser();
+    await db().update(users).set({ passwordHash: null }).where(eq(users.id, mine));
+    const ids = [await seedPasskey(mine), await seedPasskey(mine)];
+    const results = await Promise.allSettled(ids.map((id) => deletePasskey(db(), mine, id)));
+    expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
+    expect(await listPasskeys(db(), mine)).toHaveLength(1);
+  });
+
+  it('lets the last passkey go if the account has a password', async () => {
     const mine = await seedUser();
     const id = await seedPasskey(mine);
     await deletePasskey(db(), mine, id);

@@ -13,7 +13,7 @@ published contract is tested independently and is versioned separately from the 
 
 Production cookies span the parent domain: sibling apps share a trust boundary. CORS does not
 replace session checks or recent-proof requirements. Only configured app origins and the Accounts
-origin may make credentialed browser requests. Server-to-server callers need no Origin header.
+origin may read credentialed browser responses. Browser writes are restricted to the Accounts UI origin. Server-to-server callers need no Origin header.
 
 ## API ownership
 

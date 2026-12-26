@@ -1,6 +1,6 @@
 import type { StepUp } from './StepUpPrompt';
 import { useState, type ReactNode } from 'react';
-import { authApi, googleConnectUrl, type AuthUser } from '../lib/api';
+import { authApi, type AuthUser } from '../lib/api';
 import { GoogleMark } from './GoogleMark';
 import { SignInMethod, MethodNotice } from './SignInMethod';
 
@@ -21,6 +21,28 @@ export function ConnectedAccounts({
 }): ReactNode {
   const [disconnecting, setDisconnecting] = useState(false);
   const locked = user.hasGoogle && !user.hasPassword;
+
+  async function connect(trigger: HTMLButtonElement) {
+    setDisconnecting(true);
+    setGoogleMsg(null);
+    try {
+      await guard(
+        'connect Google',
+        async () => {
+          const { url } = await authApi.connectGoogle();
+          window.location.assign(url);
+        },
+        trigger,
+      );
+    } catch (err) {
+      setGoogleMsg({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not connect Google.',
+      });
+    } finally {
+      setDisconnecting(false);
+    }
+  }
 
   async function disconnectGoogle(trigger: HTMLButtonElement): Promise<void> {
     setDisconnecting(true);
@@ -56,12 +78,14 @@ export function ConnectedAccounts({
       status={user.hasGoogle ? 'Connected' : 'Not connected'}
       action={
         !user.hasGoogle ? (
-          <a
-            href={googleConnectUrl('/account#account-security')}
+          <button
+            type="button"
+            disabled={disconnecting}
+            onClick={(event) => void connect(event.currentTarget)}
             className="method-action method-accent"
           >
             Connect
-          </a>
+          </button>
         ) : (
           !locked && (
             <button

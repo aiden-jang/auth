@@ -11,11 +11,6 @@ export function googleLoginUrl(returnTo?: string | null): string {
   return `${BASE}/auth/google${q}`;
 }
 
-/** Full-page link that links Google to the signed-in account (requires an active session). */
-export function googleConnectUrl(returnTo = '/account'): string {
-  return `${BASE}/auth/google?link=1&return_to=${encodeURIComponent(returnTo)}`;
-}
-
 export interface AuthUser {
   id: string;
   email: string;
@@ -190,6 +185,9 @@ async function req<T>(
 }
 
 export const authApi = {
+  connectGoogle: () => req<{ url: string }>('/auth/google/link', 'POST', {}),
+  reauthGoogle: (returnTo: string) =>
+    req<{ url: string }>('/auth/google/reauth', 'POST', { returnTo }),
   me: () => req<{ user: AuthUser; sudoUntil: string | null }>('/auth/me', 'GET'),
   /** Re-confirm the current session with a password, re-opening the step-up window. */
   reauth: (password: string) =>
@@ -228,16 +226,25 @@ export const authApi = {
   disconnectGoogle: () => req<{ ok: boolean }>('/auth/disconnect-google', 'POST'),
   listPasskeys: () => req<{ passkeys: Passkey[] }>('/auth/passkeys', 'GET'),
   passkeyRegisterOptions: () =>
-    req<{ options: unknown }>('/auth/passkeys/register/options', 'POST'),
-  passkeyRegisterVerify: (response: unknown, label?: string) =>
-    req<{ passkey: Passkey }>('/auth/passkeys/register/verify', 'POST', { response, label }),
+    req<{ options: unknown; flow: string }>('/auth/passkeys/register/options', 'POST'),
+  passkeyRegisterVerify: (response: unknown, flow: string, label?: string) =>
+    req<{ passkey: Passkey }>('/auth/passkeys/register/verify', 'POST', { response, flow, label }),
+  passkeyProofOptions: () =>
+    req<{ options: unknown; flow: string }>('/auth/passkeys/reauth/options', 'POST'),
+  passkeyProofVerify: (response: unknown, flow: string) =>
+    req<{ ok: true }>('/auth/passkeys/reauth/verify', 'POST', { response, flow }),
   passkeyLoginOptions: (signal?: AbortSignal) =>
-    req<{ options: unknown }>('/auth/passkeys/login/options', 'POST', undefined, signal),
-  passkeyLoginVerify: (response: unknown, signal?: AbortSignal) =>
+    req<{ options: unknown; flow: string }>(
+      '/auth/passkeys/login/options',
+      'POST',
+      undefined,
+      signal,
+    ),
+  passkeyLoginVerify: (response: unknown, flow: string, signal?: AbortSignal) =>
     req<{ user: AuthUser; usedPasskey: string }>(
       '/auth/passkeys/login/verify',
       'POST',
-      { response },
+      { response, flow },
       signal,
     ),
   renamePasskey: (id: string, label: string) =>

@@ -5,10 +5,12 @@ import { eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb } from '../db/client.js';
 import { users } from '../db/schema.js';
-import { hashPassword, verifyPassword } from '../auth/password.js';
-import { createSession, revokeAllSessions, validateSession } from '../auth/session.js';
+import { passwordIssue } from '../../../shared/passwordPolicy.js';
+import { replacePassword } from '../auth/passwordUpdate.js';
+import { verifyPassword } from '../auth/password.js';
+import { createPasswordSession, validateSession } from '../auth/session.js';
 import { getCookie, SESSION_COOKIE, setSessionCookie } from '../auth/cookie.js';
-import { consumeToken, issueToken } from '../auth/verification.js';
+import { issueToken } from '../auth/verification.js';
 import { stampReauth, sudoUntil } from '../auth/stepUp.js';
 import { sendEmail } from '../email.js';
 import { renderEmail } from '../emailLayout.js';
@@ -20,6 +22,7 @@ import {
   MIN,
   needsStepUp,
   overLimit,
+  recipientLimited,
   rateLimited,
   sessionMeta,
   turnstileOk,
@@ -45,6 +48,8 @@ app.post('/auth/forgot-password', async (c) => {
 
   const db = createDb(c.env);
   const email = parsed.data.email.trim().toLowerCase();
+  if (await recipientLimited(c, 'forgot', email, 5, 60 * MIN)) return c.json({ ok: true });
+  writeEvent(c.env, 'reset_requested');
   const user = await db.select({ id: users.id }).from(users).where(eq(users.email, email)).get();
   if (user) {
     const token = await issueToken(db, user.id, 'reset');
@@ -76,23 +81,33 @@ app.post('/auth/forgot-password', async (c) => {
 app.post('/auth/reset-password', async (c) => {
   if (await overLimit(c, 'reset', 10, 5 * MIN)) return rateLimited(c);
   const parsed = z
-    .object({ token: z.string().min(1), newPassword: z.string().min(8).max(200) })
+    .object({ token: z.string().min(1), newPassword: z.string().max(400) })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success)
     return c.json({ error: 'ValidationError', issues: parsed.error.flatten() }, 400);
   const db = createDb(c.env);
-  const userId = await consumeToken(db, parsed.data.token, 'reset');
-  if (!userId)
+  const issue = passwordIssue(parsed.data.newPassword);
+  if (issue) return c.json({ error: 'PASSWORD_POLICY', message: issue }, 400);
+  const changed = await replacePassword(
+    db,
+    { reset: parsed.data.token },
+    parsed.data.newPassword,
+    c.env.PASSWORD_ITERATIONS,
+  );
+  if (!changed)
     return c.json(
       { error: 'INVALID_TOKEN', message: 'That reset link is invalid or expired.' },
       400,
     );
-  await db
-    .update(users)
-    .set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() })
-    .where(eq(users.id, userId));
-  await revokeAllSessions(db, userId); // force re-login everywhere after a reset
-  await recordSecurityEvent(db, userId, 'password_reset', sessionMeta(c));
+  const meta = sessionMeta(c);
+  await recordSecurityEvent(db, changed.id, 'password_reset', meta);
+  writeEvent(c.env, 'password_reset');
+  deliverCredentialAlert(
+    c,
+    changed.email,
+    changed.adding ? 'password_added' : 'password_changed',
+    meta,
+  );
   return c.json({ ok: true });
 });
 
@@ -104,7 +119,7 @@ app.post('/auth/reauth', async (c) => {
   if (!me || !cookie) return unauthenticated(c);
 
   const parsed = z
-    .object({ password: z.string().min(1).max(200) })
+    .object({ password: z.string().min(1).max(400) })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success)
     return c.json({ error: 'ValidationError', issues: parsed.error.flatten() }, 400);
@@ -135,7 +150,7 @@ app.post('/auth/change-password', async (c) => {
   if (!sessionUser) return unauthenticated(c);
 
   const parsed = z
-    .object({ currentPassword: z.string().min(1), newPassword: z.string().min(8).max(200) })
+    .object({ currentPassword: z.string().min(1).max(400), newPassword: z.string().max(400) })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success)
     return c.json({ error: 'ValidationError', issues: parsed.error.flatten() }, 400);
@@ -156,13 +171,19 @@ app.post('/auth/change-password', async (c) => {
       400,
     );
 
-  await db
-    .update(users)
-    .set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() })
-    .where(eq(users.id, row.id));
-  await revokeAllSessions(db, row.id); // sign out everywhere...
+  const issue = passwordIssue(parsed.data.newPassword);
+  if (issue) return c.json({ error: 'PASSWORD_POLICY', message: issue }, 400);
+  const changed = await replacePassword(
+    db,
+    { userId: row.id, previous: row.passwordHash, session: cookie! },
+    parsed.data.newPassword,
+    c.env.PASSWORD_ITERATIONS,
+  );
+  if (!changed) return unauthenticated(c);
   const meta = sessionMeta(c);
-  const { token, expiresAt } = await createSession(db, row.id, meta); // ...then keep this device
+  const session = await createPasswordSession(db, row.id, changed.passwordHash, meta);
+  if (!session) return unauthenticated(c);
+  const { token, expiresAt } = session;
   await recordSecurityEvent(db, row.id, 'password_changed', meta);
   writeEvent(c.env, 'password_changed');
   setSessionCookie(c, token, expiresAt);
@@ -182,7 +203,7 @@ app.post('/auth/set-password', async (c) => {
   if (!sessionUser) return unauthenticated(c);
 
   const parsed = z
-    .object({ newPassword: z.string().min(8).max(200) })
+    .object({ newPassword: z.string().max(400) })
     .safeParse(await c.req.json().catch(() => null));
   if (!parsed.success)
     return c.json({ error: 'ValidationError', issues: parsed.error.flatten() }, 400);
@@ -200,16 +221,19 @@ app.post('/auth/set-password', async (c) => {
   const stale = await needsStepUp(c, db, cookie!, false);
   if (stale) return stale;
 
-  await db
-    .update(users)
-    .set({ passwordHash: await hashPassword(parsed.data.newPassword), updatedAt: new Date() })
-    .where(eq(users.id, row.id));
+  const issue = passwordIssue(parsed.data.newPassword);
+  if (issue) return c.json({ error: 'PASSWORD_POLICY', message: issue }, 400);
+  const changed = await replacePassword(
+    db,
+    { userId: row.id, previous: row.passwordHash, session: cookie! },
+    parsed.data.newPassword,
+    c.env.PASSWORD_ITERATIONS,
+  );
+  if (!changed) return unauthenticated(c);
   const meta = sessionMeta(c);
-  // Same hygiene as change-password: anything else holding a cookie for this account loses it, and
-  // this device is handed a new one so the person doing the change is not signed out by their own
-  // action.
-  await revokeAllSessions(db, row.id);
-  const { token, expiresAt } = await createSession(db, row.id, meta);
+  const session = await createPasswordSession(db, row.id, changed.passwordHash, meta);
+  if (!session) return unauthenticated(c);
+  const { token, expiresAt } = session;
   setSessionCookie(c, token, expiresAt);
   await recordSecurityEvent(db, row.id, 'password_added', meta);
   writeEvent(c.env, 'password_added');

@@ -7,7 +7,9 @@ const MAX_STATE = 12;
 // Existing exceptions are pinned and must shrink with their files.
 const ALREADY_OVER = {};
 
-const files = globSync('packages/*/src/**/*.{ts,tsx}').filter((f) => !/\.test\.tsx?$/.test(f));
+const files = globSync('packages/*/src/**/*.{ts,tsx}')
+  .map((file) => file.replaceAll('\\', '/'))
+  .filter((f) => !/\.test\.tsx?$/.test(f));
 const problems = [];
 let widest = { lines: 0 };
 let busiest = { state: 0 };

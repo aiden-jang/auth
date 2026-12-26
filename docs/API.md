@@ -25,10 +25,14 @@ for app-specific access models and [Adding another app](#adding-another-app) for
 - Protected endpoints return `401` without a valid session. "Auth" column below: **public** =
   no session needed, **session** = requires the cookie.
 
-Browser requests with an Origin header must come from Accounts or an explicit `CORS_ORIGINS` entry.
-Unapproved state-changing requests return `403 ORIGIN_NOT_ALLOWED`; the default never reflects an
-arbitrary origin. Server-to-server requests without Origin remain supported. All `/auth/*` responses,
-including refusals, are `no-store`.
+Only the Accounts UI origin may make browser writes. The explicit `CORS_ORIGINS` entries
+allow credentialed reads. Rejected writes return `403 ORIGIN_NOT_ALLOWED`. Server requests
+without Origin still work. All `/auth/*` responses, including refusals, are `no-store`.
+
+New passwords must have 15–200 Unicode code points and pass the common password check.
+The API returns `PASSWORD_POLICY` and an actionable message. Existing passwords still work.
+Password login returns the same `401 INVALID_CREDENTIALS` for a missing user, a Google-only
+account or a wrong password. Registration retains `409 EMAIL_TAKEN`.
 
 ---
 
@@ -43,7 +47,7 @@ including refusals, are `no-store`.
 | GET    | `/auth/me`                  | session |      | `{ user, sudoUntil }`, or `401` signed out                              |
 | POST   | `/auth/forgot-password`     | public  | ✓    | `{ email }` → identical successful response for known/unknown addresses |
 | POST   | `/auth/reset-password`      | public  | ✓    | `{ token, newPassword }`                                                |
-| POST   | `/auth/verify-email`        | public  |      | `{ token }`, spent on first use                                         |
+| POST   | `/auth/verify-email`        | public  | ✓    | Explicit confirmation of a one-time email link                          |
 | POST   | `/auth/resend-verification` | session | ✓    | Re-sends to the address on the account                                  |
 | POST   | `/auth/update-profile`      | session |      | `{ displayName }`                                                       |
 | GET    | `/auth/export`              | session |      | Account data, including safe passkey metadata; credentials excluded     |
@@ -74,22 +78,33 @@ minutes, and answers `403 REAUTH_REQUIRED` otherwise. See [SECURITY.md](SECURITY
 
 ### Google
 
-| Method | Path                    | Auth   | Rate | Notes                                                                    |
-| ------ | ----------------------- | ------ | ---- | ------------------------------------------------------------------------ |
-| GET    | `/auth/google`          | public |      | Redirect to consent; `?link=1` attaches to a live session                |
-| GET    | `/auth/google/callback` | public |      | Verifies `state` and the token's audience; refuses an unverified address |
+| Method | Path                    | Auth    | Rate | Notes                                                                                        |
+| ------ | ----------------------- | ------- | ---- | -------------------------------------------------------------------------------------------- |
+| GET    | `/auth/google`          | public  | ✓    | Start Google sign-in                                                                         |
+| POST   | `/auth/google/link`     | step-up | ✓    | Return a provider URL for explicit linking                                                   |
+| POST   | `/auth/google/reauth`   | session | ✓    | Accept a validated returnTo and require the same provider subject with recent authentication |
+| GET    | `/auth/google/callback` | public  |      | Consume the browser-bound transaction and check the signed token                             |
+
+A matching email alone never links accounts. An existing email with a new subject returns
+`link_required`. Sign in to the existing account first and use Connect.
 
 ### Passkeys
 
-| Method | Path                              | Auth    | Rate | Notes                                            |
-| ------ | --------------------------------- | ------- | ---- | ------------------------------------------------ |
-| GET    | `/auth/passkeys`                  | session |      | The caller's own keys                            |
-| POST   | `/auth/passkeys/register/options` | step-up | ✓    | Starts the ceremony                              |
-| POST   | `/auth/passkeys/register/verify`  | step-up |      | Completes it; mails the owner                    |
-| POST   | `/auth/passkeys/login/options`    | public  | ✓    | Identical whether or not an account exists       |
-| POST   | `/auth/passkeys/login/verify`     | public  | ✓    | Signs in; refuses a regressed counter as a clone |
-| POST   | `/auth/passkeys/rename`           | session |      | `{ id, label }`, scoped to the owner             |
-| POST   | `/auth/passkeys/delete`           | step-up |      | Scoped to the owner; mails them                  |
+Options return `{ options, flow }`. Include that flow with the response in the verification POST.
+Keep the browser cookies for each tab. A failed verification also spends its challenge.
+A stale session receives `403 REAUTH_REQUIRED` with eligible methods and the current account ID.
+
+| Method | Path                              | Auth    | Rate | Notes                                                   |
+| ------ | --------------------------------- | ------- | ---- | ------------------------------------------------------- |
+| GET    | `/auth/passkeys`                  | session |      | The caller's own keys                                   |
+| POST   | `/auth/passkeys/register/options` | step-up | ✓    | Starts the ceremony                                     |
+| POST   | `/auth/passkeys/register/verify`  | step-up |      | Completes it; mails the owner                           |
+| POST   | `/auth/passkeys/login/options`    | public  | ✓    | Identical whether or not an account exists              |
+| POST   | `/auth/passkeys/login/verify`     | public  | ✓    | Signs in; refuses a regressed counter as a clone        |
+| POST   | `/auth/passkeys/reauth/options`   | session | ✓    | Limit eligible credentials to the current account       |
+| POST   | `/auth/passkeys/reauth/verify`    | session | ✓    | Verify the user and refresh proof for this session only |
+| POST   | `/auth/passkeys/rename`           | session |      | `{ id, label }`, scoped to the owner                    |
+| POST   | `/auth/passkeys/delete`           | step-up |      | Scoped to the owner; mails them                         |
 
 ### Devices
 
@@ -100,7 +115,7 @@ minutes, and answers `403 REAUTH_REQUIRED` otherwise. See [SECURITY.md](SECURITY
 | POST   | `/auth/sessions/revoke`        | session |      | `{ id }`, scoped to the owner            |
 | POST   | `/auth/sessions/revoke-others` | session |      | Keeps this device signed in              |
 
-The Rate column marks what a `RateLimiter` Durable Object caps per IP.
+The Rate column marks per-IP limits. Registration, login, reset requests and verification resends also use recipient limits.
 
 ## Adding another app
 
@@ -110,7 +125,7 @@ New apps live in their own repo and integrate with auth as a client:
 2. Validate sessions **server-side** by forwarding the incoming `platform_session` cookie to this
    service's `/auth/me`; never add per-app login. Expose a same-origin `/me` for the frontend.
 3. Redirect to the shared auth origin for sign-in/out with `loginUrl` / `logoutUrl` (+ `return_to`).
-4. Add the app's origin to auth's `CORS_ORIGINS` if it calls `/auth/*` cross-origin.
+4. Register approved return origins in `packages/shared/destinations.ts`. Add the app's origin to auth's `CORS_ORIGINS` if it calls `/auth/*` cross-origin.
 
 ## Anonymous analytics
 

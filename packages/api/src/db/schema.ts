@@ -53,11 +53,8 @@ export const sessions = sqliteTable(
     device: text('device'),
     location: text('location'),
     lastSeenAt: integer('last_seen_at', { mode: 'timestamp' }),
-    // When this session last proved who it belongs to, which is not the same as when it was created:
-    // signing in stamps it, and so does re-entering a password to confirm a sensitive action. Actions
-    // that could lock the owner out of their own account require it to be recent. Nullable because
-    // sessions predating this column exist; those fall back to `createdAt`, which is the honest
-    // answer for them (creating a session did involve authenticating).
+    proofMethod: text('proof_method', { enum: ['password', 'google', 'passkey'] }),
+    userVerified: integer('user_verified', { mode: 'boolean' }),
     reauthAt: integer('reauth_at', { mode: 'timestamp' }),
   },
   (table) => [index('sessions_user_expiry_idx').on(table.userId, table.expiresAt)],
@@ -109,6 +106,23 @@ export const credentials = sqliteTable('credentials', {
 export const webauthnChallenges = sqliteTable('webauthn_challenges', {
   id: text('id').primaryKey(),
   userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+  purpose: text('purpose', { enum: ['register', 'login', 'reauth'] }),
+  sessionId: text('session_id'),
   challenge: text('challenge').notNull(),
   expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
 });
+
+export const googleTransactions = sqliteTable(
+  'google_transactions',
+  {
+    id: text('id').primaryKey(),
+    purpose: text('purpose', { enum: ['login', 'link', 'reauth'] }).notNull(),
+    userId: text('user_id').references(() => users.id, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => sessions.id, { onDelete: 'cascade' }),
+    nonce: text('nonce').notNull(),
+    destination: text('destination').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp' }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp' }).notNull(),
+  },
+  (table) => [index('google_expiry_idx').on(table.expiresAt)],
+);

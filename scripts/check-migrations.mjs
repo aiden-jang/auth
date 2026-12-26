@@ -5,7 +5,7 @@
  * that does not happen. See the note in src/auth/stepUp.ts.
  */
 import { execFileSync } from 'node:child_process';
-import { resolve } from 'node:path';
+import { basename, resolve } from 'node:path';
 import { existsSync, globSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 
 const API = 'packages/api';
@@ -19,10 +19,7 @@ for (const tag of tags) {
   }
 }
 for (const f of globSync(`${API}/migrations/*.sql`)) {
-  const tag = f
-    .split('/')
-    .pop()
-    .replace(/\.sql$/, '');
+  const tag = basename(f, '.sql');
   if (!tags.includes(tag)) problems.push(`migrations/${tag}.sql is not in the journal`);
 }
 
@@ -50,8 +47,8 @@ const originalJournal = readFileSync(journalPath);
 let out = '';
 try {
   out = execFileSync(
-    resolve(API, 'node_modules/.bin/drizzle-kit'),
-    ['generate', '--name', 'drift_check'],
+    process.execPath,
+    [resolve(API, 'node_modules/drizzle-kit/bin.cjs'), 'generate', '--name', 'drift_check'],
     {
       cwd: API,
       encoding: 'utf8',

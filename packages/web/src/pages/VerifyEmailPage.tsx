@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useLayoutEffect, useEffect, useRef, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
 import { ApiError, authApi } from '../lib/api';
@@ -9,7 +9,13 @@ import { reassurance } from '../lib/reassurance';
 
 export function VerifyEmailPage(): ReactNode {
   const [params] = useSearchParams();
-  const token = params.get('token');
+  const [token] = useState(() => params.get('token'));
+  useLayoutEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('token')) return;
+    url.searchParams.delete('token');
+    window.history.replaceState(window.history.state, '', url.href);
+  }, []);
   const returnTo = safeReturnTo(params.get('return_to'));
   const returnApp = returnAppFor(returnTo);
   const resendHref = returnTo
@@ -17,7 +23,9 @@ export function VerifyEmailPage(): ReactNode {
     : '/account';
   // A link with no token is already an error, so say so on the first render rather than flashing
   // "Confirming your email..." at somebody whose link was truncated.
-  const [status, setStatus] = useState<'pending' | 'ok' | 'error'>(token ? 'pending' : 'error');
+  const [status, setStatus] = useState<'ready' | 'pending' | 'ok' | 'error'>(
+    token ? 'ready' : 'error',
+  );
 
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
@@ -26,7 +34,7 @@ export function VerifyEmailPage(): ReactNode {
     null,
   );
   useEffect(() => {
-    if (!token) return;
+    if (!token || !attempt) return;
     let active = true;
     // Reuse the in-flight request across StrictMode subscriptions; verification spends its token.
     if (request.current?.token !== token || request.current.attempt !== attempt) {
@@ -71,6 +79,12 @@ export function VerifyEmailPage(): ReactNode {
             Go to your account <AccountIcon kind="forward" />
           </Link>
         )}
+        <Link
+          className="mt-4 block text-center text-sm font-medium text-accent"
+          to="/account#account-security"
+        >
+          Set up a passkey
+        </Link>
       </AuthCard>
     );
   }
@@ -89,6 +103,24 @@ export function VerifyEmailPage(): ReactNode {
 
   return (
     <AuthCard title="Verify your email" returnApp={returnApp} artwork="mail">
+      {status === 'ready' && (
+        <div className="space-y-4">
+          <p className="text-sm text-muted">
+            Confirm this email address for your aidenjang account. If you didn’t request this, close
+            this page.
+          </p>
+          <button
+            type="button"
+            className="btn-primary w-full rounded-xl px-5 py-3 font-semibold"
+            onClick={() => {
+              setStatus('pending');
+              setAttempt(1);
+            }}
+          >
+            Confirm my email
+          </button>
+        </div>
+      )}
       {status === 'pending' && (
         <div className="space-y-1">
           <p className="text-sm text-muted">Confirming your email...</p>

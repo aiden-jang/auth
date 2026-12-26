@@ -229,11 +229,14 @@ test('cancelling reauthentication keeps the password draft without claiming succ
   await page.getByLabel('Confirm new password').fill('a fresh secure passphrase');
   await page.getByRole('button', { name: 'Set password', exact: true }).click();
   const prompt = page.getByRole('dialog');
-  await expect(prompt.getByRole('link', { name: 'Sign in with Google' })).toBeFocused();
-  await expect(prompt.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
-    'href',
-    '/auth/google?return_to=%2Faccount%3Fpassword%3Dchange',
+  await expect(prompt.getByRole('button', { name: 'Sign in with Google' })).toBeFocused();
+  await page.route('**/auth/google/reauth', (route) =>
+    route.fulfill({ status: 503, json: { error: 'UNAVAILABLE' } }),
   );
+  const redirect = page.waitForRequest('**/auth/google/reauth');
+  await prompt.getByRole('button', { name: 'Sign in with Google' }).click();
+  expect((await redirect).postDataJSON()).toEqual({ returnTo: '/account?password=change' });
+  await expect(prompt.getByRole('alert')).toBeVisible();
   await expect(prompt.getByRole('link', { name: 'Reset by email' })).toBeVisible();
   await expect(page.getByText(/Password changed|Password set\./)).toBeHidden();
   await page.getByRole('button', { name: 'Not now', exact: true }).click();
@@ -291,6 +294,9 @@ test('a verification service outage offers retry without declaring the link inva
     ),
   );
   await page.goto('/verify-email?token=review-token');
+  await expect(page.getByRole('button', { name: 'Confirm my email' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
   await expect(page.getByRole('alert')).toContainText(/unavailable|reach|verify/i);
   await expect(
     page.getByRole('heading', { name: 'Link expired or invalid', exact: true }),
@@ -629,10 +635,13 @@ test('a passwordless deletion can return from Google to a fresh confirmation', a
   await page.getByRole('button', { name: 'Delete my account' }).click();
   const prompt = page.getByRole('dialog');
   const returnTo = '/account?delete=confirm#delete-account';
-  await expect(prompt.getByRole('link', { name: 'Sign in with Google' })).toHaveAttribute(
-    'href',
-    `/auth/google?return_to=${encodeURIComponent(returnTo)}`,
+  await page.route('**/auth/google/reauth', (route) =>
+    route.fulfill({ status: 503, json: { error: 'UNAVAILABLE' } }),
   );
+  const redirect = page.waitForRequest('**/auth/google/reauth');
+  await prompt.getByRole('button', { name: 'Sign in with Google' }).click();
+  expect((await redirect).postDataJSON()).toEqual({ returnTo: returnTo });
+  await expect(prompt.getByRole('alert')).toBeVisible();
   await expect(prompt.getByRole('link', { name: 'Reset by email' })).toHaveAttribute(
     'href',
     `/forgot-password?return_to=${encodeURIComponent(returnTo)}`,
@@ -894,9 +903,6 @@ test('Google disconnect names the action, supports cancel and requires confirmat
   await expect(
     page.getByText('Google disconnected. You can still sign in with your email and password.'),
   ).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Connect', exact: true })).toHaveAttribute(
-    'href',
-    '/auth/google?link=1&return_to=%2Faccount%23account-security',
-  );
+  await expect(page.getByRole('button', { name: 'Connect', exact: true })).toBeVisible();
   expect(attempts).toBe(3);
 });

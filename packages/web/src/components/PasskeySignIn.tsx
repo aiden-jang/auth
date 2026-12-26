@@ -1,13 +1,13 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react';
-import { passkeyUsedOnThisDevice, passkeysLikely, signInWithPasskey } from '../lib/passkeys';
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
+import { passkeyUsedOnThisDevice, passkeysSupported, signInWithPasskey } from '../lib/passkeys';
 import { safeReturnTo } from '../lib/returnTo';
 import { reassurance } from '../lib/reassurance';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
+import { reportAnalytics } from '../../../../analytics/browser.js';
 import { AccountIcon } from './AccountIcon';
 
 /*
- * Offered only where a passkey has been used, not merely where one could exist -- otherwise this
- * asks people who have none for a security key. Everyone else gets it from the email field instead.
+ * A new browser can still use a synced passkey or another device.
  *
  * Cancelling shows no error: cancel, no-match and timeout are reported identically.
  */
@@ -18,7 +18,7 @@ export function PasskeySignIn({
   returnTo?: string | null;
   returning?: boolean;
 }): ReactNode {
-  const [offer, setOffer] = useState(false);
+  const [preferred] = useState(passkeyUsedOnThisDevice);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const pending = useRef<AbortController | null>(null);
@@ -32,18 +32,7 @@ export function PasskeySignIn({
     [],
   );
 
-  useEffect(() => {
-    let live = true;
-    if (!passkeyUsedOnThisDevice()) return;
-    void passkeysLikely().then((yes) => {
-      if (live) setOffer(yes);
-    });
-    return () => {
-      live = false;
-    };
-  }, []);
-
-  if (!offer) return null;
+  if (!passkeysSupported()) return null;
 
   async function go(): Promise<void> {
     if (pending.current) return;
@@ -51,6 +40,7 @@ export function PasskeySignIn({
     pending.current = request;
     setBusy(true);
     setError(null);
+    reportAnalytics({ name: 'passkey_prompt_opened' });
     const outcome = await signInWithPasskey({ signal: request.signal });
     if (request.signal.aborted) return;
     if (outcome.kind === 'ok') {
@@ -60,6 +50,7 @@ export function PasskeySignIn({
     }
     pending.current = null;
     setBusy(false);
+    if (outcome.kind === 'cancelled') reportAnalytics({ name: 'passkey_prompt_dismissed' });
     if (outcome.kind === 'error') setError(outcome.message);
   }
 
@@ -69,7 +60,7 @@ export function PasskeySignIn({
         type="button"
         onClick={() => void go()}
         disabled={busy}
-        className="btn-primary flex w-full items-center justify-center gap-2 rounded-[9px] px-4 py-3 text-sm font-medium transition disabled:opacity-60"
+        className={`${preferred ? 'btn-primary' : 'border border-line bg-white text-ink'} flex w-full items-center justify-center gap-2 rounded-[9px] px-4 py-3 text-sm font-medium transition disabled:opacity-60`}
       >
         <AccountIcon kind="key" />
         {busy ? (
@@ -83,7 +74,7 @@ export function PasskeySignIn({
         )}
         {returning && <AccountIcon kind="arrow" />}
       </button>
-      {(busy || !returning) && (
+      {(busy || (!returning && preferred)) && (
         <p role={busy ? 'status' : undefined} className="mt-2 text-center text-xs text-muted">
           {busy
             ? reassurance('passkey')

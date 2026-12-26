@@ -6,6 +6,7 @@ import { escapeHtml, readableTime, renderEmail, type RenderedEmail } from './ema
 export type CredentialChange =
   | 'password_added'
   | 'password_changed'
+  | 'google_connected'
   | 'google_disconnected'
   | 'passkey_added'
   | 'passkey_removed';
@@ -14,6 +15,7 @@ export type CredentialChange =
 export const CREDENTIAL_CHANGES = [
   'password_added',
   'password_changed',
+  'google_connected',
   'google_disconnected',
   'passkey_added',
   'passkey_removed',
@@ -37,6 +39,11 @@ const COPY: Record<CredentialChange, Copy> = {
     subject: 'Your password changed',
     happened: 'changed the password on your aidenjang account',
     ifNotYou: 'reset your password from the sign-in page, then sign out every other device.',
+  },
+  google_connected: {
+    subject: 'Google was connected to your account',
+    happened: 'connected a Google sign-in to your aidenjang account',
+    ifNotYou: 'disconnect Google and sign out other devices immediately.',
   },
   google_disconnected: {
     subject: 'Google was unlinked from your account',

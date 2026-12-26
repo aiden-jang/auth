@@ -29,13 +29,9 @@ export async function consumeToken(
   purpose: TokenPurpose,
 ): Promise<string | null> {
   const id = await hashToken(raw);
-  const row = await db
-    .select()
-    .from(authTokens)
+  const [row] = await db
+    .delete(authTokens)
     .where(and(eq(authTokens.id, id), eq(authTokens.purpose, purpose)))
-    .get();
-  if (!row) return null;
-  await db.delete(authTokens).where(eq(authTokens.id, id));
-  if (row.expiresAt.getTime() < Date.now()) return null;
-  return row.userId;
+    .returning();
+  return row && row.expiresAt.getTime() > Date.now() ? row.userId : null;
 }

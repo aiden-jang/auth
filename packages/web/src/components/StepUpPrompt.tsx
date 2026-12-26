@@ -4,11 +4,12 @@ import { Link } from 'react-router-dom';
 import {
   authApi,
   googleEnabled,
-  googleLoginUrl,
   isReauthRequired,
   reauthCanUsePassword,
   type AuthUser,
 } from '../lib/api';
+import { confirmPasskey, passkeysSupported } from '../lib/passkeys';
+import { WebAuthnAbortService } from '@simplewebauthn/browser';
 import { reassurance } from '../lib/reassurance';
 import { AccountIcon } from './AccountIcon';
 import { GoogleMark } from './GoogleMark';
@@ -17,6 +18,18 @@ import { IdentityArt } from './IdentityArt';
 import '../identity.css';
 
 const actions = {
+  'add a passkey': {
+    name: 'add a passkey',
+    button: 'Add passkey',
+    retry: 'select Add passkey again',
+    description: 'Confirm your identity before adding a new way to sign in.',
+  },
+  'connect Google': {
+    name: 'connect Google',
+    button: 'Connect Google',
+    retry: 'select Connect again',
+    description: 'Confirm your identity before choosing a Google account.',
+  },
   'unlink Google': {
     name: 'disconnect Google',
     button: 'Disconnect Google',
@@ -49,6 +62,7 @@ interface Pending {
   resolve: (confirmed: boolean) => void;
   trigger: HTMLElement | null;
   canUsePassword: boolean;
+  canUsePasskey: boolean;
   returnTo: string | undefined;
   label: Action;
 }
@@ -112,13 +126,17 @@ export function useStepUp(user: AuthUser | null, returnTo: string): StepUp {
             resolve,
             trigger,
             canUsePassword: reauthCanUsePassword(err),
+            canUsePasskey: err.details.canUsePasskey === true && passkeysSupported(),
             returnTo: actionReturnTo,
             label,
           };
           pendingRef.current = next;
           setPending(next);
         });
-        if (!confirmed) return false;
+        if (!confirmed || !mounted.current) return false;
+        if (err.details.accountId && (await authApi.me()).user.id !== err.details.accountId)
+          throw new Error('Account changed. Reload before trying again.');
+        if (!mounted.current) return false;
         // Resume the original caller so its error handler owns a failed action after reauthentication.
         await run();
         return true;
@@ -133,9 +151,7 @@ export function useStepUp(user: AuthUser | null, returnTo: string): StepUp {
     <StepUpDialog
       pending={pending}
       email={user?.email}
-      googleHref={
-        googleEnabled && user?.hasGoogle ? googleLoginUrl(pending.returnTo ?? returnTo) : null
-      }
+      googleHref={googleEnabled && user?.hasGoogle ? (pending.returnTo ?? returnTo) : null}
       recoveryHref={
         pending.returnTo
           ? `/forgot-password?return_to=${encodeURIComponent(pending.returnTo)}`
@@ -168,6 +184,38 @@ function StepUpDialog({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const panel = useRef<HTMLDivElement>(null);
+  const controller = useRef<AbortController | null>(null);
+  const [proved, setProved] = useState(false);
+  function verified() {
+    if (!panel.current?.isConnected) return;
+    if (pending.label === 'delete your account') {
+      setProved(true);
+      setBusy(false);
+      setPassword('');
+    } else onConfirmed();
+  }
+  async function alternative(method: 'passkey' | 'google') {
+    if (busy) return;
+    setBusy(true);
+    setError(null);
+    const abort = new AbortController();
+    controller.current = abort;
+    try {
+      if (method === 'google' && googleHref) {
+        const { url } = await authApi.reauthGoogle(googleHref);
+        if (!abort.signal.aborted) window.location.assign(url);
+        return;
+      }
+      const result = await confirmPasskey(abort.signal);
+      if (abort.signal.aborted) return;
+      if (result.kind === 'ok') verified();
+      if (result.kind === 'error') setError(result.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not confirm your identity.');
+    } finally {
+      if (!abort.signal.aborted) setBusy(false);
+    }
+  }
 
   useEffect(() => {
     const previous = pending.trigger;
@@ -197,6 +245,8 @@ function StepUpDialog({
     document.addEventListener('keydown', onKey);
     panel.current?.querySelector<HTMLElement>('input, button, a[href]')?.focus();
     return () => {
+      controller.current?.abort();
+      WebAuthnAbortService.cancelCeremony();
       document.removeEventListener('keydown', onKey);
       if (root) root.inert = wasInert;
       // The caller's pending button becomes enabled after its guard resumes.
@@ -210,7 +260,7 @@ function StepUpDialog({
     setError(null);
     try {
       await authApi.reauth(password);
-      if (panel.current?.isConnected) onConfirmed();
+      verified();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'That did not work.');
       setBusy(false);
@@ -223,13 +273,14 @@ function StepUpDialog({
       Not now
     </button>
   );
-  const explanation = pending.canUsePassword
-    ? action.description
-    : googleHref
-      ? `Sign in with your linked Google account, then return here and ${action.retry}.`
-      : pending.label === 'add a password'
-        ? 'Request a password reset link by email and use it to set your password.'
-        : `Request a password reset link by email. Set a password, then sign in again to ${action.name}.`;
+  const explanation =
+    pending.canUsePassword || pending.canUsePasskey || proved
+      ? action.description
+      : googleHref
+        ? `Sign in with your linked Google account, then return here and ${action.retry}.`
+        : pending.label === 'add a password'
+          ? 'Request a password reset link by email and use it to set your password.'
+          : `Request a password reset link by email. Set a password, then sign in again to ${action.name}.`;
 
   // Keep the dialog outside the inert app root and any transformed containing block.
   return createPortal(
@@ -254,7 +305,34 @@ function StepUpDialog({
           {pending.canUsePassword ? `${action.button}?` : `Before you ${action.name}`}
         </h2>
         <p id="stepup-why">{explanation}</p>
-        {pending.canUsePassword ? (
+        {error && (
+          <p id="stepup-error" role="alert" className="mt-2 text-sm text-neg">
+            {error}
+          </p>
+        )}
+        {pending.canUsePasskey && !proved && (
+          <button
+            type="button"
+            className="identity-action identity-alternate mt-3 w-full"
+            disabled={busy}
+            onClick={() => void alternative('passkey')}
+          >
+            <AccountIcon kind="passkey" />
+            Confirm with a passkey
+          </button>
+        )}
+        {proved ? (
+          <div className="identity-actions">
+            {cancel}
+            <button
+              type="button"
+              className="identity-action identity-primary"
+              onClick={onConfirmed}
+            >
+              {action.button}
+            </button>
+          </div>
+        ) : pending.canUsePassword ? (
           <form
             onSubmit={(e) => {
               e.preventDefault();
@@ -274,11 +352,6 @@ function StepUpDialog({
               describedBy={error ? 'stepup-error' : undefined}
               required
             />
-            {error && (
-              <p id="stepup-error" role="alert" className="mt-2 text-sm text-neg">
-                {error}
-              </p>
-            )}
             <div className="identity-actions identity-pair">
               {cancel}
               <button
@@ -298,10 +371,15 @@ function StepUpDialog({
         ) : (
           <div className="identity-actions">
             {googleHref && (
-              <a href={googleHref} className="identity-action identity-primary identity-google">
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => void alternative('google')}
+                className="identity-action identity-primary identity-google"
+              >
                 <GoogleMark />
                 Sign in with Google
-              </a>
+              </button>
             )}
             <Link
               to={recoveryHref}

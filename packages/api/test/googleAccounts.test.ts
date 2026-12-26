@@ -12,7 +12,14 @@ let n = 0;
 const freshEmail = () => `google-${n++}-${crypto.randomUUID().slice(0, 8)}@test.dev`;
 
 function identity(over: Partial<GoogleIdentity> = {}): GoogleIdentity {
-  return { sub: crypto.randomUUID(), email: freshEmail(), emailVerified: true, name: 'G', ...over };
+  return {
+    sub: crypto.randomUUID(),
+    email: freshEmail(),
+    emailVerified: true,
+    authoritative: true,
+    name: 'G',
+    ...over,
+  };
 }
 
 async function seedLocalAccount(email: string): Promise<string> {
@@ -42,15 +49,14 @@ describe('signing in through Google', () => {
     expect(second?.id).toBe(first?.id);
   });
 
-  /* Google vouching for the address is what lets an existing local account be claimed. */
-  it('links a verified address to the account already using it', async () => {
+  it('requires explicit linking even when Google verified the matching email', async () => {
     const email = freshEmail();
     const localId = await seedLocalAccount(email);
     const who = identity({ email, emailVerified: true });
 
-    expect((await upsertGoogleUser(db(), who))?.id).toBe(localId);
+    expect(await upsertGoogleUser(db(), who)).toBeNull();
     const row = await db().select().from(users).where(eq(users.id, localId)).get();
-    expect(row?.googleId).toBe(who.sub);
+    expect(row?.googleId).toBeNull();
   });
 
   /*

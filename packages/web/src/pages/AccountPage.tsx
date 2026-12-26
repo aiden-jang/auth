@@ -42,6 +42,9 @@ function readGoogleLinkError(): string | null {
   switch (params.get('reason')) {
     case 'google_already_linked':
       return 'This Google account is linked to another account. Choose Connect to try a different one.';
+    case 'fresh_proof_required':
+      return 'Google could not confirm a recent sign-in. Use a passkey, password or email recovery.';
+    case 'session_changed':
     case 'link_unauthenticated':
       return 'Your session expired. Sign in again to connect Google.';
     default:
@@ -307,6 +310,13 @@ export function AccountPage(): ReactNode {
           />
         )}
         {!changingPw && <PasskeyList guard={stepUp.guard} />}
+        {!changingPw && (
+          <p className="text-sm text-muted mt-4">
+            {user.emailVerified
+              ? 'Your email is verified for account recovery.'
+              : 'Verify your email in Profile so you can recover your account.'}
+          </p>
+        )}
       </section>
 
       <div hidden={navigation.selected.id !== 'devices'}>

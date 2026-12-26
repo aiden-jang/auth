@@ -1,187 +1,158 @@
-// Google OAuth (OIDC) authorization-code flow. The ID token is fetched directly from Google's
-// token endpoint over TLS, so its claims can be trusted without a separate JWKS signature check
-// (per Google's server-side flow docs); we still verify the audience.
 import { eq } from 'drizzle-orm';
+import { createRemoteJWKSet, jwtVerify } from 'jose';
+import { approvedDestination } from '../../../shared/destinations.js';
 import type { DB } from '../db/client.js';
 import { users } from '../db/schema.js';
 
-const AUTH_ENDPOINT = 'https://accounts.google.com/o/oauth2/v2/auth';
-const TOKEN_ENDPOINT = 'https://oauth2.googleapis.com/token';
+const keys = createRemoteJWKSet(new URL('https://www.googleapis.com/oauth2/v3/certs'));
 
 export interface GoogleIdentity {
   sub: string;
   email: string;
   emailVerified: boolean;
+  authoritative: boolean;
   name: string;
+  authenticatedAt?: Date;
 }
 
-export interface AuthedUser {
+interface AuthedUser {
   id: string;
   email: string;
   displayName: string;
   emailVerified: boolean;
 }
 
-/** Allow HTTPS app hosts; permit loopback only when the service itself is on loopback. */
 export function safeAppRedirect(returnTo: string, base: string): string {
-  const baseUrl = new URL(base);
-  const origin = baseUrl.origin;
-  const devBase = baseUrl.hostname === 'localhost' || baseUrl.hostname === '127.0.0.1';
-  if (returnTo) {
-    try {
-      const u = new URL(returnTo, origin);
-      const h = u.hostname;
-      const ours = h === 'aidenjang.com' || h.endsWith('.aidenjang.com');
-      const loopback = h === 'localhost' || h === '127.0.0.1';
-      const web = u.protocol === 'http:' || u.protocol === 'https:';
-      if (
-        !u.username &&
-        !u.password &&
-        ((ours && u.protocol === 'https:') || (loopback && devBase && web))
-      )
-        return u.toString();
-    } catch {
-      /* not a valid URL — fall through */
-    }
-  }
-  return new URL('/account', origin).toString();
+  return approvedDestination(returnTo, base) ?? new URL('/account', base).href;
 }
 
-/**
- * Build the OAuth callback URL from the incoming request. Behind Cloudflare the Worker can see the
- * request as `http` even though the public URL is `https`, and Google matches redirect_uri exactly
- * — so force `https` for real hosts (localhost stays `http` for dev). Used for both the auth
- * request and the token exchange so the two are byte-identical.
- */
-export function googleCallbackUrl(requestUrl: string): string {
-  const u = new URL('/auth/google/callback', requestUrl);
-  if (u.hostname !== 'localhost' && u.hostname !== '127.0.0.1') u.protocol = 'https:';
-  return u.toString();
+export function googleCallbackUrl(base: string): string {
+  const url = new URL('/auth/google/callback', base);
+  if (!['localhost', '127.0.0.1'].includes(url.hostname)) url.protocol = 'https:';
+  return url.href;
 }
 
-/** The consent-screen URL to redirect the user to. */
-export function googleAuthUrl(clientId: string, redirectUri: string, state: string): string {
+export async function googleAuthUrl(
+  clientId: string,
+  redirectUri: string,
+  state: string,
+  nonce: string,
+  verifier: string,
+  reauth: boolean,
+): Promise<string> {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
   const params = new URLSearchParams({
     client_id: clientId,
     redirect_uri: redirectUri,
     response_type: 'code',
     scope: 'openid email profile',
     state,
-    access_type: 'online',
+    nonce,
+    code_challenge_method: 'S256',
+    code_challenge: Buffer.from(digest).toString('base64url'),
     prompt: 'select_account',
+    claims: JSON.stringify({ id_token: { auth_time: { essential: reauth } } }),
+    ...(reauth ? { max_age: '0' } : {}),
   });
-  return `${AUTH_ENDPOINT}?${params}`;
+  return 'https://accounts.google.com/o/oauth2/v2/auth?' + params;
 }
 
-function decodeJwtPayload(jwt: string): Record<string, unknown> | null {
-  const part = jwt.split('.')[1];
-  if (!part) return null;
-  const b64 = part.replace(/-/g, '+').replace(/_/g, '/');
-  try {
-    const bytes = Uint8Array.from(atob(b64), (ch) => ch.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
-  } catch {
-    return null;
-  }
-}
-
-/** Exchange an auth code for an identity; callers handle transport failures. */
 export async function exchangeGoogleCode(
   clientId: string,
   clientSecret: string,
   code: string,
   redirectUri: string,
+  nonce: string,
+  verifier: string,
 ): Promise<GoogleIdentity | null> {
-  const res = await fetch(TOKEN_ENDPOINT, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-    body: new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      code,
-      redirect_uri: redirectUri,
-      grant_type: 'authorization_code',
-    }),
-  });
-  if (!res.ok) {
-    // Provider replies can carry credentials; keep response bodies out of logs.
-    console.error('[google] token exchange HTTP', res.status);
+  try {
+    const res = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      redirect: 'error',
+      signal: AbortSignal.timeout(10000),
+      body: new URLSearchParams({
+        client_id: clientId,
+        client_secret: clientSecret,
+        code,
+        redirect_uri: redirectUri,
+        grant_type: 'authorization_code',
+        code_verifier: verifier,
+      }),
+    });
+    if (!res.ok) {
+      console.error('[google] token exchange HTTP', res.status);
+      return null;
+    }
+    const data = (await res.json()) as { id_token?: string };
+    if (!data.id_token) {
+      console.error('[google] missing identity token');
+      return null;
+    }
+    const { payload } = await jwtVerify(data.id_token, keys, {
+      algorithms: ['RS256'],
+      issuer: ['https://accounts.google.com', 'accounts.google.com'],
+      audience: clientId,
+      requiredClaims: ['exp', 'iat', 'sub', 'nonce'],
+    });
+    const { sub, email, azp, hd, auth_time } = payload;
+    if (
+      !sub ||
+      typeof sub !== 'string' ||
+      typeof email !== 'string' ||
+      !email.trim() ||
+      payload.nonce !== nonce ||
+      (azp !== undefined && azp !== clientId) ||
+      (Array.isArray(payload.aud) && payload.aud.length > 1 && azp !== clientId)
+    )
+      return null;
+    const address = email.trim().toLowerCase();
+    return {
+      sub,
+      email: address,
+      emailVerified: payload.email_verified === true,
+      authoritative: address.endsWith('@gmail.com') || (typeof hd === 'string' && hd.length > 0),
+      name:
+        typeof payload.name === 'string' && payload.name.trim()
+          ? payload.name.trim().slice(0, 80)
+          : address,
+      ...(typeof auth_time === 'number' && Number.isSafeInteger(auth_time)
+        ? { authenticatedAt: new Date(auth_time * 1000) }
+        : {}),
+    };
+  } catch {
+    console.error('[google] identity verification failed');
     return null;
   }
-  const data = (await res.json()) as { id_token?: string };
-  if (!data.id_token) {
-    console.error('[google] token response had no id_token');
-    return null;
-  }
-
-  const claims = decodeJwtPayload(data.id_token);
-  const sub = typeof claims?.sub === 'string' ? claims.sub : null;
-  const email = typeof claims?.email === 'string' ? claims.email : null;
-  if (!sub || !email) {
-    console.error(
-      '[google] id_token missing sub/email; claims keys:',
-      Object.keys(claims ?? {}).join(','),
-    );
-    return null;
-  }
-  if (claims?.aud !== clientId) {
-    // Usually a stray quote/whitespace in GOOGLE_CLIENT_ID (.dev.vars) — log both to compare.
-    console.error(
-      '[google] id_token aud mismatch. token aud:',
-      String(claims?.aud),
-      'expected:',
-      clientId,
-    );
-    return null;
-  }
-  const name = typeof claims?.name === 'string' ? claims.name : email;
-  return {
-    sub,
-    email: email.trim().toLowerCase(),
-    emailVerified: claims?.email_verified === true,
-    name: name.trim(),
-  };
 }
 
-/** Existing Google IDs identify an account; linking or creating by email requires verified ownership. */
 export async function upsertGoogleUser(
   db: DB,
   identity: GoogleIdentity,
 ): Promise<AuthedUser | null> {
-  const toAuthed = (u: {
-    id: string;
-    email: string;
-    displayName: string;
-    emailVerified: boolean;
-  }): AuthedUser => ({
-    id: u.id,
-    email: u.email,
-    displayName: u.displayName,
-    emailVerified: u.emailVerified,
-  });
-
-  const byGoogle = await db.select().from(users).where(eq(users.googleId, identity.sub)).get();
-  if (byGoogle) return toAuthed(byGoogle);
-
+  const fields = {
+    id: users.id,
+    email: users.email,
+    displayName: users.displayName,
+    emailVerified: users.emailVerified,
+  };
+  const existing = await db
+    .select(fields)
+    .from(users)
+    .where(eq(users.googleId, identity.sub))
+    .get();
+  if (existing) return existing;
   if (!identity.emailVerified) return null;
-
-  const byEmail = await db.select().from(users).where(eq(users.email, identity.email)).get();
-  if (byEmail) {
-    await db
-      .update(users)
-      .set({ googleId: identity.sub, emailVerified: true, updatedAt: new Date() })
-      .where(eq(users.id, byEmail.id));
-    return toAuthed({ ...byEmail, emailVerified: true });
-  }
-
-  const id = crypto.randomUUID();
-  await db.insert(users).values({
-    id,
-    email: identity.email,
-    passwordHash: null,
-    googleId: identity.sub,
-    displayName: identity.name,
-    emailVerified: true,
-  });
-  return { id, email: identity.email, displayName: identity.name, emailVerified: true };
+  // A collision on email requires the owner's explicit Connect action.
+  const [created] = await db
+    .insert(users)
+    .values({
+      id: crypto.randomUUID(),
+      email: identity.email,
+      googleId: identity.sub,
+      displayName: identity.name,
+      emailVerified: identity.authoritative,
+    })
+    .onConflictDoNothing()
+    .returning(fields);
+  return created ?? null;
 }

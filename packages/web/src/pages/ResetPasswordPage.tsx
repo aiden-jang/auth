@@ -1,3 +1,7 @@
+import {
+  minimumPasswordLength,
+  passwordIssue as validatePassword,
+} from '../../../shared/passwordPolicy';
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
@@ -10,7 +14,13 @@ import { announceSessionChange } from '../lib/sessionChanges';
 
 export function ResetPasswordPage(): ReactNode {
   const [params] = useSearchParams();
-  const token = params.get('token');
+  const [token] = useState(() => params.get('token'));
+  useLayoutEffect(() => {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('token')) return;
+    url.searchParams.delete('token');
+    window.history.replaceState(window.history.state, '', url.href);
+  }, []);
   const returnTo = safeReturnTo(params.get('return_to'));
   const returnApp = returnAppFor(returnTo);
   const withReturn = (path: string): string =>
@@ -31,6 +41,11 @@ export function ResetPasswordPage(): ReactNode {
     if (!token || loading || invalidLink) return;
     if (password !== confirmPassword) {
       setError('Those passwords do not match.');
+      return;
+    }
+    const issue = validatePassword(password);
+    if (issue) {
+      setError(issue);
       return;
     }
     setError(null);
@@ -74,7 +89,8 @@ export function ResetPasswordPage(): ReactNode {
     return (
       <AuthCard title="Password updated" outcome="updated">
         <p className="outcome-message" role="status">
-          You’ve been signed out on all devices. Sign in again with your new password.
+          You’ve been signed out on all devices. Sign in again, then review your passkeys and
+          connected accounts.
         </p>
         <Link to={withReturn('/login')} className="follow-up btn-primary">
           Sign in <AccountIcon kind="forward" />
@@ -94,14 +110,14 @@ export function ResetPasswordPage(): ReactNode {
             id="password"
             name="password"
             autoComplete="new-password"
-            placeholder="8+ characters"
+            placeholder="15+ characters"
             value={password}
             onChange={(value) => {
               setPassword(value);
               if (!invalidLink) setError(null);
             }}
             required
-            minLength={8}
+            minLength={minimumPasswordLength}
             autoFocus
           />
           <PasswordStrength value={password} />
@@ -122,7 +138,7 @@ export function ResetPasswordPage(): ReactNode {
               if (!invalidLink) setError(null);
             }}
             required
-            minLength={8}
+            minLength={minimumPasswordLength}
           />
           {confirmPassword &&
             (password !== confirmPassword ? (

@@ -51,15 +51,11 @@ export function setChallengeCookie<E extends { Bindings: Env }>(
     sameSite: 'Strict',
     path: '/',
     expires: new Date(Date.now() + ttlMs),
-    ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
   });
 }
 
 export function clearChallengeCookie<E extends { Bindings: Env }>(c: Ctx<E>, name: string): void {
-  deleteCookie(c, name, {
-    path: '/',
-    ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
-  });
+  deleteCookie(c, name, { path: '/', secure: isSecureRequest(c) });
 }
 
 export function clearSessionCookie<E extends { Bindings: Env }>(c: Ctx<E>): void {

@@ -1,4 +1,4 @@
-import { and, eq, lt } from 'drizzle-orm';
+import { and, eq, lt, sql } from 'drizzle-orm';
 import {
   generateAuthenticationOptions,
   generateRegistrationOptions,
@@ -23,7 +23,7 @@ import { credentials, users, webauthnChallenges } from '../db/schema.js';
 const CHALLENGE_TTL_MS = 5 * 60 * 1000;
 
 /** Cookie holding the id of the in-flight ceremony. Not the challenge: see webauthnChallenges. */
-export const CHALLENGE_COOKIE = 'platform_webauthn';
+type Binding = { userId: string; sessionId: string };
 
 export type PasskeyErrorCode =
   | 'NO_CHALLENGE'
@@ -52,54 +52,50 @@ export interface RelyingParty {
   origin: string;
 }
 
-/**
- * From APP_URL, never the request: a caller-controlled header choosing which domain a credential binds
- * to is the whole attack. Registrable domain, not the host, or the credential works on one subdomain.
- */
-export function relyingParty(appUrl: string | undefined, requestUrl: string): RelyingParty {
-  const url = new URL(appUrl ?? requestUrl);
-  const host = url.hostname;
-  // localhost is special-cased by the spec and needs no eTLD handling.
-  const id = host === 'localhost' ? 'localhost' : registrableDomain(host);
+export function relyingParty(appUrl: string | undefined): RelyingParty {
+  const url = new URL(appUrl ?? 'https://accounts.aidenjang.com');
+  const id = url.hostname.endsWith('.aidenjang.com') ? 'aidenjang.com' : url.hostname;
   return { id, name: 'aidenjang', origin: url.origin };
 }
 
-/**
- * Last two labels. Correct for aidenjang.com and wrong for any multi-part TLD (foo.co.uk), which needs
- * a real public-suffix list. A landmine if this is ever pointed at one.
- */
-function registrableDomain(host: string): string {
-  const labels = host.split('.');
-  return labels.length <= 2 ? host : labels.slice(-2).join('.');
-}
-
 /** Returns the id the cookie should carry. Also sweeps anything expired. */
-async function stashChallenge(db: DB, challenge: string, userId: string | null): Promise<string> {
+async function stashChallenge(
+  db: DB,
+  challenge: string,
+  purpose: 'register' | 'login' | 'reauth',
+  binding?: Binding,
+): Promise<string> {
   const id = crypto.randomUUID();
   await db.insert(webauthnChallenges).values({
     id,
-    userId,
     challenge,
+    purpose,
+    ...binding,
     expiresAt: new Date(Date.now() + CHALLENGE_TTL_MS),
   });
-  // Opportunistic: no cron needed for a table of short-lived rows.
   await db.delete(webauthnChallenges).where(lt(webauthnChallenges.expiresAt, new Date()));
   return id;
 }
 
-/** Deletes before verifying, not after success, so a failed response still burns its challenge. */
 async function takeChallenge(
   db: DB,
   id: string | undefined,
-): Promise<{ challenge: string; userId: string | null }> {
-  if (!id) throw new PasskeyError('NO_CHALLENGE', 'That sign-in attempt expired. Try again.');
-  const row = await db.select().from(webauthnChallenges).where(eq(webauthnChallenges.id, id)).get();
-  if (row) await db.delete(webauthnChallenges).where(eq(webauthnChallenges.id, id));
-  if (!row) throw new PasskeyError('NO_CHALLENGE', 'That sign-in attempt expired. Try again.');
-  if (row.expiresAt.getTime() < Date.now()) {
+  purpose: 'register' | 'login' | 'reauth',
+  binding?: Binding,
+) {
+  const [row] = id
+    ? await db.delete(webauthnChallenges).where(eq(webauthnChallenges.id, id)).returning()
+    : [];
+  if (
+    !row ||
+    row.purpose !== purpose ||
+    row.userId !== (binding?.userId ?? null) ||
+    row.sessionId !== (binding?.sessionId ?? null)
+  )
+    throw new PasskeyError('NO_CHALLENGE', 'That attempt expired. Try again.');
+  if (!(row.expiresAt.getTime() > Date.now()))
     throw new PasskeyError('CHALLENGE_EXPIRED', 'That took a while. Try again.');
-  }
-  return { challenge: row.challenge, userId: row.userId };
+  return row.challenge;
 }
 
 export interface PasskeyView {
@@ -127,6 +123,7 @@ export async function startRegistration(
   db: DB,
   rp: RelyingParty,
   user: { id: string; email: string; displayName: string },
+  sessionId: string,
 ): Promise<{ options: PublicKeyCredentialCreationOptionsJSON; challengeId: string }> {
   const existing = await db.select().from(credentials).where(eq(credentials.userId, user.id));
   const options = await generateRegistrationOptions({
@@ -139,11 +136,16 @@ export async function startRegistration(
     authenticatorSelection: {
       // Discoverable: the promise is one tap without typing an email first.
       residentKey: 'required',
-      // Without this a passkey is a bearer token in a keychain.
-      userVerification: 'preferred',
+      userVerification: 'required',
     },
   });
-  return { options, challengeId: await stashChallenge(db, options.challenge, user.id) };
+  return {
+    options,
+    challengeId: await stashChallenge(db, options.challenge, 'register', {
+      userId: user.id,
+      sessionId,
+    }),
+  };
 }
 
 /** Returns the stored row so the caller can log and label it. */
@@ -154,12 +156,9 @@ export async function finishRegistration(
   response: RegistrationResponseJSON,
   challengeId: string | undefined,
   label: string,
+  sessionId: string,
 ): Promise<PasskeyView> {
-  const { challenge, userId: challengeUser } = await takeChallenge(db, challengeId);
-  // Or a challenge started for one account could be completed against another.
-  if (challengeUser !== userId)
-    throw new PasskeyError('NO_CHALLENGE', 'That attempt was not yours.');
-
+  const challenge = await takeChallenge(db, challengeId, 'register', { userId, sessionId });
   let verification;
   try {
     verification = await verifyRegistrationResponse({
@@ -167,7 +166,7 @@ export async function finishRegistration(
       expectedChallenge: challenge,
       expectedOrigin: rp.origin,
       expectedRPID: rp.id,
-      requireUserVerification: false,
+      requireUserVerification: true,
     });
   } catch {
     throw new PasskeyError('VERIFICATION_FAILED', 'That passkey could not be verified.');
@@ -211,15 +210,28 @@ export async function finishRegistration(
 export async function startLogin(
   db: DB,
   rp: RelyingParty,
+  binding?: Binding,
 ): Promise<{ options: PublicKeyCredentialRequestOptionsJSON; challengeId: string }> {
+  const allowed = binding
+    ? await db
+        .select({ id: credentials.id })
+        .from(credentials)
+        .where(eq(credentials.userId, binding.userId))
+    : undefined;
+  if (allowed?.length === 0) throw new PasskeyError('NOT_FOUND', 'No passkeys on this account.');
   const options = await generateAuthenticationOptions({
     rpID: rp.id,
-    userVerification: 'preferred',
+    userVerification: binding ? 'required' : 'preferred',
+    ...(allowed ? { allowCredentials: allowed } : {}),
   });
-  return { options, challengeId: await stashChallenge(db, options.challenge, null) };
+  return {
+    options,
+    challengeId: await stashChallenge(db, options.challenge, binding ? 'reauth' : 'login', binding),
+  };
 }
 
 export interface PasskeyLogin {
+  userVerified: boolean;
   userId: string;
   email: string;
   label: string;
@@ -231,11 +243,13 @@ export async function finishLogin(
   rp: RelyingParty,
   response: AuthenticationResponseJSON,
   challengeId: string | undefined,
+  binding?: Binding,
 ): Promise<PasskeyLogin> {
-  const { challenge } = await takeChallenge(db, challengeId);
+  const challenge = await takeChallenge(db, challengeId, binding ? 'reauth' : 'login', binding);
 
   const row = await db.select().from(credentials).where(eq(credentials.id, response.id)).get();
-  if (!row) throw new PasskeyError('UNKNOWN_CREDENTIAL', 'That passkey is not registered here.');
+  if (!row || (binding && binding.userId !== row.userId))
+    throw new PasskeyError('UNKNOWN_CREDENTIAL', 'That passkey is not registered here.');
 
   let verification;
   try {
@@ -250,7 +264,7 @@ export async function finishLogin(
         counter: row.counter,
         ...(row.transports ? { transports: row.transports.split(',') as never } : {}),
       },
-      requireUserVerification: false,
+      requireUserVerification: !!binding,
     });
   } catch {
     throw new PasskeyError('VERIFICATION_FAILED', 'That passkey could not be verified.');
@@ -268,10 +282,16 @@ export async function finishLogin(
     );
   }
 
-  await db
+  const [updated] = await db
     .update(credentials)
-    .set({ counter: next, lastUsedAt: new Date() })
-    .where(eq(credentials.id, row.id));
+    .set({
+      counter: next,
+      lastUsedAt: new Date(),
+      backedUp: verification.authenticationInfo.credentialBackedUp,
+    })
+    .where(and(eq(credentials.id, row.id), eq(credentials.counter, row.counter)))
+    .returning({ id: credentials.id });
+  if (!updated) throw new PasskeyError('VERIFICATION_FAILED', 'Please start again.');
 
   const owner = await db
     .select({ email: users.email })
@@ -279,7 +299,12 @@ export async function finishLogin(
     .where(eq(users.id, row.userId))
     .get();
   if (!owner) throw new PasskeyError('UNKNOWN_CREDENTIAL', 'That passkey is not registered here.');
-  return { userId: row.userId, email: owner.email, label: row.label };
+  return {
+    userVerified: verification.authenticationInfo.userVerified,
+    userId: row.userId,
+    email: owner.email,
+    label: row.label,
+  };
 }
 
 export async function renamePasskey(
@@ -299,16 +324,17 @@ export async function renamePasskey(
   await db.update(credentials).set({ label: clean }).where(eq(credentials.id, id));
 }
 
-/**
- * Scoped to the owner, so a guessed id deletes nothing. Deliberately allows removing the last one:
- * the emailed link is always a way in, and refusing makes a lost device impossible to clean up.
- */
 export async function deletePasskey(db: DB, userId: string, id: string): Promise<void> {
-  const row = await db
-    .select({ id: credentials.id })
-    .from(credentials)
-    .where(and(eq(credentials.id, id), eq(credentials.userId, userId)))
-    .get();
-  if (!row) throw new PasskeyError('NOT_FOUND', 'That passkey is already gone.');
-  await db.delete(credentials).where(eq(credentials.id, id));
+  const [removed] = await db
+    .delete(credentials)
+    .where(
+      and(
+        eq(credentials.userId, userId),
+        eq(credentials.id, id),
+        sql`(exists(select 1 from users where id = ${userId} and (password_hash is not null or google_id is not null)) or exists(select 1 from credentials where user_id = ${userId} and id <> ${id}))`,
+      ),
+    )
+    .returning({ id: credentials.id });
+  if (!removed)
+    throw new PasskeyError('NOT_FOUND', 'Passkey unavailable. Keep at least one sign-in method.');
 }

@@ -8,7 +8,7 @@ GitHub runs dependency, CodeQL, and secret scans, with push protection enabled. 
 
 ## Identity & sessions
 
-- Passwords hashed (never stored plaintext); registration gated by Cloudflare Turnstile.
+- [Password storage and staged cost upgrade](../packages/api/DEPLOY.md). Registration and password sign-in use Cloudflare Turnstile when configured.
 - Session is an httpOnly, `Secure`, `SameSite=Lax` cookie `platform_session` scoped to
   `.aidenjang.com`. Apps never read it in the browser; they validate server-side by forwarding
   the cookie to the auth service's `/auth/me` (`resolveSession`).
@@ -25,7 +25,7 @@ itself within the last 10 minutes (`SUDO_WINDOW_MS`), and answers `403 REAUTH_RE
 The window runs from the last proof, never extended by activity, and a window that ordinary use
 extended would never close for a stolen cookie either.
 
-Behind the gate: adding a passkey, removing a passkey, setting a password on a passwordless
+The gate applies to connecting Google, adding a passkey, removing a passkey, setting a password on a passwordless
 account, unlinking Google, and deleting a passwordless account.
 
 Adding a passkey belongs there for a reason worth stating: changing a password revokes every
@@ -59,10 +59,7 @@ override rather than loosening the shared default.
 
 - `SameSite=Lax` limits cookie attachment to cross-site requests. Sibling subdomains remain
   same-site, so this does not isolate one app from another.
-- Accounts rejects state-changing requests whose Origin is outside its own UI origin and
-  explicitly configured app origins. An absent allowlist never reflects an arbitrary origin.
-  Server-to-server calls without Origin remain supported. CORS response access does not replace
-  this request check or session validation.
+- Accounts restricts state-changing browser requests with Origin to its UI. Configured CORS origins support reads. Server requests without Origin remain supported.
 
 ## Provider diagnostics
 
@@ -80,6 +77,17 @@ message. Only an explicit HTTP(S) loopback `APP_URL` enables dev-mail output.
 
 - Registration answers `409 EMAIL_TAKEN`, which does tell a caller whether an address has an
   account. Accepted deliberately: the alternative makes sign-up unusable. Successful `forgot-password` requests return the same `200` response for known and unknown addresses.
-- The passkey ceremonies have no test that completes one. Doing so needs a software authenticator
-  to sign a real attestation, so `finishRegistration` and `finishLogin` are covered up to the point
-  of verification and no further, including the clone check on a regressed signature counter.
+
+## Credential control
+
+- Google uses an authorization code with PKCE and signed ID tokens. Each flow has a separate
+  host-only cookie and one-use server row. The provider subject identifies existing accounts.
+  A sign-in on a third-party email address leaves contact verification to Accounts.
+- Passkey enrollment and confirmation require device user verification. Older credentials may
+  sign in without verification, but those sessions need fresh proof for sensitive actions.
+  Unknown proof metadata and missing Google authentication time never open the proof window.
+- Resetting a password with a valid mailbox link can establish a first password. A successful
+  reset invalidates pending reset grants and sessions in one transaction. The owner receives
+  an alert. Other sign-in methods remain available for review.
+- The Chromium virtual authenticator runs enrollment, login, reauthentication and removal.
+  Physical-device checks remain necessary for native prompts and recovery from email.

@@ -95,11 +95,11 @@ describe('resolving the session', () => {
     expect(await getSessionUser(request('platform_session=tok'), ACCOUNTS)).toEqual(ME);
   });
 
-  test('asks the account service, forwarding the cookie unchanged', async () => {
+  test('asks the account service, forwarding only its own credential', async () => {
     const { calls } = stubFetch(() => Response.json({ user: ME }));
     await getSessionUser(request('platform_session=tok; other=x'), ACCOUNTS);
     expect(calls).toEqual([
-      { url: 'https://accounts.aidenjang.com/auth/me', cookie: 'platform_session=tok; other=x' },
+      { url: 'https://accounts.aidenjang.com/auth/me', cookie: 'platform_session=tok' },
     ]);
   });
 
@@ -160,6 +160,16 @@ describe('resolving the session with an outage kept separate', () => {
       user: ME,
     });
   });
+
+  test.each(['unrelated=abc', 'platform_session=a; platform_session=b'])(
+    'never forwards ambiguous or unrelated cookies %s',
+    async (cookie) => {
+      const { calls } = stubFetch(() => Response.json({ user: ME }));
+      expect(await resolveSession(request(cookie), ACCOUNTS)).toEqual({ state: 'signed-out' });
+      expect(await getSessionUser(request(cookie), ACCOUNTS)).toBeNull();
+      expect(calls).toEqual([]);
+    },
+  );
 
   test('asks /auth/me with the cookie forwarded, exactly once', async () => {
     const { calls } = stubFetch(() => Response.json({ user: ME }));

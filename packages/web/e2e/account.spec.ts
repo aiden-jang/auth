@@ -5,7 +5,7 @@ import { expect, test, openEmailSignIn, selectAccountSection, type Page } from '
  * sees and what survives a reload, not how the components are built.
  */
 
-const password = 'correct horse battery staple';
+const password = 'violet journal oak wander';
 
 function freshEmail(): string {
   return `acct-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;

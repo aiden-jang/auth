@@ -1,7 +1,9 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
 
 // Dev mail is logged locally: verification/reset tokens are hashed before they enter D1.
-export const WORKER_LOG = '/tmp/aidenjang-auth-e2e-worker.log';
+export const WORKER_LOG = join(tmpdir(), 'aidenjang-auth-e2e-worker.log');
 
 /*
  * A fresh client address per run.
@@ -20,8 +22,8 @@ const RUN_IP = `203.0.113.${(Math.floor(Date.now() / 1000) % 250) + 1}`;
 
 export default defineConfig({
   testDir: './e2e',
-  timeout: 60_000,
-  expect: { timeout: 10_000 },
+  timeout: process.platform === 'win32' ? 120_000 : 60_000,
+  expect: { timeout: process.platform === 'win32' ? 30_000 : 10_000 },
   // Serial, sharing one worker and one local D1. This suite is about one person's path through
   // the app, not throughput.
   workers: 1,
@@ -58,11 +60,11 @@ export default defineConfig({
         `pnpm --filter @aidenjang/auth-api db:migrate:local && ` +
         `pnpm --filter @aidenjang/auth-api exec wrangler dev ` +
         `--var APP_URL:http://localhost:34110 --var TURNSTILE_SECRET: --var RESEND_API_KEY: ` +
-        `> ${WORKER_LOG} 2>&1`,
+        `> "${WORKER_LOG}" 2>&1`,
       env: { VITE_GOOGLE_ENABLED: 'true', VITE_TURNSTILE_SITE_KEY: '0x4AAAAAADxBNTw4CP1ZhzK1' },
       url: 'http://localhost:34100/health',
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: process.platform === 'win32' ? 240_000 : 120_000,
       cwd: '../..',
     },
     {
@@ -75,7 +77,7 @@ export default defineConfig({
       // Never reused either. A vite server already running from `pnpm dev` was started without
       // --mode e2e, so reusing it silently puts the challenge back and every form stays disabled.
       reuseExistingServer: false,
-      timeout: 120_000,
+      timeout: process.platform === 'win32' ? 240_000 : 120_000,
       cwd: '../..',
     },
   ],

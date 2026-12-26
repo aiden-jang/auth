@@ -53,19 +53,34 @@ export function PasskeyList({
     if (busy) return;
     setBusy('add');
     setMessage(null);
-    const outcome = await addPasskey();
-    if (!mounted.current) return;
-    setBusy(null);
-    if (outcome.kind === 'cancelled') return; // backing out is not a failure
-    if (outcome.kind === 'error') {
-      setMessage({ tone: 'error', text: outcome.message });
-      return;
+    try {
+      await guard(
+        'add a passkey',
+        async () => {
+          const outcome = await addPasskey();
+          if (!mounted.current) return;
+          if (outcome.kind === 'cancelled') return; // backing out is not a failure
+          if (outcome.kind === 'error') {
+            setMessage({ tone: 'error', text: outcome.message });
+            return;
+          }
+          setMessage({
+            tone: 'success',
+            text: `${outcome.value.label} added. You can now use it to sign in.`,
+          });
+          await load();
+        },
+        undefined,
+        '/account#account-security',
+      );
+    } catch (err) {
+      setMessage({
+        tone: 'error',
+        text: err instanceof Error ? err.message : 'Could not add a passkey.',
+      });
+    } finally {
+      setBusy(null);
     }
-    setMessage({
-      tone: 'success',
-      text: `${outcome.value.label} added. You can now use it to sign in.`,
-    });
-    await load();
   }
 
   async function remove(passkey: Passkey, trigger: HTMLButtonElement): Promise<void> {

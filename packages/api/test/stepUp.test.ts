@@ -46,8 +46,19 @@ async function proveAt(token: string, msAgo: number): Promise<void> {
  * the owner's Google. Freshness is what a stolen cookie cannot supply on its own.
  */
 describe('proving a session again before a sensitive action', () => {
-  /* Ten minutes. Every other test here measures against the constant, so only this one would
-     notice it being widened -- and a step-up window is a security parameter, not a preference. */
+  it('requires both a known proof and user verification', async () => {
+    const token = await seedSession();
+    const id = await hashToken(token);
+    await db().update(sessions).set({ proofMethod: null }).where(eq(sessions.id, id));
+    expect(await isFresh(db(), token)).toBe(false);
+    await db()
+      .update(sessions)
+      .set({ proofMethod: 'passkey', userVerified: false })
+      .where(eq(sessions.id, id));
+    expect(await sudoUntil(db(), token)).toBeNull();
+    await stampReauth(db(), token, 'passkey');
+    expect(await isFresh(db(), token)).toBe(true);
+  });
   it('is ten minutes wide', () => {
     expect(SUDO_WINDOW_MS).toBe(10 * 60 * 1000);
   });
@@ -93,18 +104,13 @@ describe('proving a session again before a sensitive action', () => {
     expect(await sudoUntil(db(), 'not-a-session')).toBeNull();
   });
 
-  /*
-   * Sessions predating the reauth_at column fall back to created_at: creating one did involve
-   * authenticating, at that moment. Treating them as never-proven would have asked every existing
-   * user for a password on their first sensitive action after the deploy.
-   */
-  it('falls back to when a pre-column session was created', async () => {
+  it('requests fresh proof when proof metadata is absent', async () => {
     const token = await seedSession();
     await db()
       .update(sessions)
       .set({ reauthAt: null })
       .where(eq(sessions.id, await hashToken(token)));
-    expect(await isFresh(db(), token)).toBe(true);
+    expect(await isFresh(db(), token)).toBe(false);
   });
 
   it('lets an old pre-column session go stale like any other', async () => {

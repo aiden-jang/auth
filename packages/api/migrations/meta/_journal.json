@@ -64,6 +64,13 @@
       "when": 1793761476815,
       "tag": "0008_session_lookup",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1798258929520,
+      "tag": "0009_authentication_proof",
+      "breakpoints": true
     }
   ]
 }

@@ -1,10 +1,11 @@
 /* Unlinking Google. Its own file only because it belongs to neither side cleanly. */
 import { Hono } from 'hono';
 import { writeEvent } from '../events.js';
-import { eq } from 'drizzle-orm';
+import { and, eq, exists, gt } from 'drizzle-orm';
 import { createDb } from '../db/client.js';
-import { users } from '../db/schema.js';
-import { createSession, revokeAllSessions, validateSession } from '../auth/session.js';
+import { sessions, users } from '../db/schema.js';
+import { hashToken } from '../auth/token.js';
+import { createPasswordSession, revokeAllSessions, validateSession } from '../auth/session.js';
 import { getCookie, SESSION_COOKIE, setSessionCookie } from '../auth/cookie.js';
 import { recordSecurityEvent } from '../securityEvents.js';
 import {
@@ -40,11 +41,37 @@ app.post('/auth/disconnect-google', async (c) => {
   const stale = await needsStepUp(c, db, cookie!, true);
   if (stale) return stale;
 
-  await db.update(users).set({ googleId: null, updatedAt: new Date() }).where(eq(users.id, row.id));
+  const [removed] = await db
+    .update(users)
+    .set({ googleId: null, updatedAt: new Date() })
+    .where(
+      and(
+        eq(users.id, row.id),
+        eq(users.googleId, row.googleId),
+        eq(users.passwordHash, row.passwordHash),
+        exists(
+          db
+            .select({ id: sessions.id })
+            .from(sessions)
+            .where(
+              and(
+                eq(sessions.id, await hashToken(cookie!)),
+                eq(sessions.userId, row.id),
+                gt(sessions.expiresAt, new Date()),
+              ),
+            ),
+        ),
+      ),
+    )
+    .returning({ id: users.id });
+  if (!removed) return unauthenticated(c);
   const meta = sessionMeta(c);
   await revokeAllSessions(db, row.id);
-  const { token, expiresAt } = await createSession(db, row.id, meta);
-  writeEvent(c.env, 'signed_in', 'password');
+  // Rotating a cookie is not a new password proof.
+  const rotated = await createPasswordSession(db, row.id, row.passwordHash, meta, null);
+  if (!rotated) return unauthenticated(c);
+  const { token, expiresAt } = rotated;
+  writeEvent(c.env, 'google_disconnected');
   setSessionCookie(c, token, expiresAt);
   await recordSecurityEvent(db, row.id, 'google_disconnected', meta);
   deliverCredentialAlert(c, row.email, 'google_disconnected', meta);

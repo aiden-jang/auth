@@ -16,12 +16,12 @@ describe('password hashing (PBKDF2)', () => {
     expect(await verifyPassword(a, 'same')).toBe(true);
   });
 
-  /*
-   * The work factor is the whole defence for a leaked table, and nothing else here would notice it
-   * being lowered: every other test still passes at one iteration. 100,000 is Cloudflare's ceiling
-   * for PBKDF2, so this is as high as the platform allows rather than a number picked for taste.
-   */
-  test('costs the full 100,000 iterations', async () => {
+  test('reads upgraded hashes while new writes are staged', async () => {
+    const upgraded = await hashPassword('synthetic passphrase', '600000');
+    expect(upgraded.split('$')[1]).toBe('600000');
+    expect(await verifyPassword(upgraded, 'synthetic passphrase')).toBe(true);
+  }, 30000);
+  test('keeps legacy writes until rollout is enabled', async () => {
     expect((await hashPassword('x')).split('$')[1]).toBe('100000');
   });
 

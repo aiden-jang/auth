@@ -34,6 +34,8 @@ it('keeps a rejected OAuth response body out of logs', async () => {
       'private-secret',
       'private-code',
       'https://accounts.test/callback',
+      'nonce',
+      'verifier',
     ),
   ).toBeNull();
   expect(log).toHaveBeenCalled();
@@ -57,6 +59,8 @@ it('never logs access or refresh tokens when the identity token is missing', asy
       'private-secret',
       'private-code',
       'https://accounts.test/callback',
+      'nonce',
+      'verifier',
     ),
   ).toBeNull();
   expect(log).toHaveBeenCalled();

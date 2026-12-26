@@ -7,6 +7,18 @@ export interface AuthUser {
 
 const ME_PATH = '/auth/me';
 
+function sessionCookie(request: Request): string | undefined {
+  const pairs = request.headers
+    .get('cookie')
+    ?.split(';')
+    .map((pair) => pair.trim())
+    .filter((pair) => pair.startsWith('platform_session='));
+  const only = pairs?.[0];
+  return pairs?.length === 1 && only && /^platform_session=[A-Za-z0-9_-]+$/.test(only)
+    ? only
+    : undefined;
+}
+
 /**
  * The user this request's cookie proves, or null. Call it in an app's Worker with the incoming
  * Request and the auth service's base URL.
@@ -17,7 +29,7 @@ export async function getSessionUser(
   request: Request,
   authBaseUrl: string,
 ): Promise<AuthUser | null> {
-  const cookie = request.headers.get('cookie');
+  const cookie = sessionCookie(request);
   if (!cookie) return null;
   const res = await fetch(new URL(ME_PATH, authBaseUrl), { headers: { cookie } });
   if (!res.ok) return null;
@@ -36,7 +48,7 @@ export async function resolveSession(
   request: Request,
   authBaseUrl: string,
 ): Promise<SessionOutcome> {
-  const cookie = request.headers.get('cookie');
+  const cookie = sessionCookie(request);
   if (!cookie) return { state: 'signed-out' };
 
   let res: Response;

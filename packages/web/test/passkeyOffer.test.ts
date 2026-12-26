@@ -1,8 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-/* The button was offered wherever a passkey *could* exist, which is nearly every device, so people
-   who had never made one were asked for a security key. */
-describe('whether to offer passkey sign-in', () => {
+describe('passkey support and device preference', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.resetModules();
@@ -24,17 +22,23 @@ describe('whether to offer passkey sign-in', () => {
     return import('../src/lib/passkeys');
   }
 
-  it('does not offer on a device that has never used one', async () => {
-    const { passkeyUsedOnThisDevice } = await load(null);
+  it('offers the method without preferring it on a new device', async () => {
+    const { passkeysSupported, passkeyUsedOnThisDevice } = await load(null);
+    expect(passkeysSupported()).toBe(true);
     expect(passkeyUsedOnThisDevice()).toBe(false);
   });
 
-  it('offers once one has been added or used here', async () => {
+  it('rejects a placeholder object in place of the WebAuthn constructor', async () => {
+    const { passkeysSupported } = await load(null);
+    vi.stubGlobal('window', { PublicKeyCredential: {} });
+    expect(passkeysSupported()).toBe(false);
+  });
+
+  it('prefers passkeys once one has been added or used here', async () => {
     const { passkeyUsedOnThisDevice } = await load('1');
     expect(passkeyUsedOnThisDevice()).toBe(true);
   });
 
-  /* Losing the note costs an offer, never access: the password form is untouched. */
   it('stays quiet rather than throwing when storage is unavailable', async () => {
     const { passkeyUsedOnThisDevice, rememberPasskeyOnThisDevice } = await load(null, true);
     expect(passkeyUsedOnThisDevice()).toBe(false);

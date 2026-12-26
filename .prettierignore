@@ -6,3 +6,7 @@ pnpm-lock.yaml
 
 # Build output.
 dist/
+
+# Symlinks to CONVENTIONS.md become plain path strings on Windows.
+/AGENTS.md
+/CLAUDE.md

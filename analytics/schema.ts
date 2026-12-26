@@ -13,7 +13,7 @@ export const PAGES = [
   'terms',
   'verify_email',
 ] as const;
-export const ACTIONS = [] as const;
+export const ACTIONS = ['passkey_prompt_opened', 'passkey_prompt_dismissed'] as const;
 export type Page = (typeof PAGES)[number];
 export type AnalyticsEvent = { name: 'page_view'; page: Page } | { name: (typeof ACTIONS)[number] };
 const exact: Record<string, Page> = {

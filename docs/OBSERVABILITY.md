@@ -12,8 +12,10 @@ delivery; enabling logs alone does not notify anyone.
 [observability]
 enabled = true
 head_sampling_rate = 1
+redact_query_string = true
 ```
 
+- Strip query strings from [Worker logs](https://developers.cloudflare.com/workers/observability/logs/workers-logs/) to keep verification, reset and provider callback parameters private.
 - **Uncaught exceptions** are captured automatically. Handled ones are logged too: everything the
   routes do not catch themselves funnels through `app.onError`, which logs it with the request id
   and answers a generic 500 rather than leaking a stack trace from the identity service.

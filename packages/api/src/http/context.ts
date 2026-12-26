@@ -4,8 +4,9 @@ import { and, desc, eq } from 'drizzle-orm';
 import { getCookie, SESSION_COOKIE } from '../auth/cookie.js';
 import type { Env } from '../env.js';
 import type { DB } from '../db/client.js';
-import { securityEvents } from '../db/schema.js';
+import { credentials, securityEvents } from '../db/schema.js';
 import { validateSession, type SessionMeta, type SessionUser } from '../auth/session.js';
+import { hashToken } from '../auth/token.js';
 import { isFresh, SUDO_WINDOW_MS } from '../auth/stepUp.js';
 import { deviceLabel } from '../device.js';
 import { sendEmail } from '../email.js';
@@ -50,6 +51,18 @@ export async function overLimit(
   const ns = c.env.RATE_LIMITER;
   const stub = ns.get(ns.idFromName(`${action}:${clientIp(c)}`));
   return !(await stub.hit(limit, windowMs));
+}
+
+export async function recipientLimited(
+  c: Ctx,
+  action: string,
+  address: string,
+  limit: number,
+  ms: number,
+) {
+  const ns = c.env.RATE_LIMITER;
+  const id = ns.idFromName(action + ':recipient:' + (await hashToken(address)));
+  return !(await ns.get(id).hit(limit, ms));
 }
 
 /** Passes when Turnstile is unconfigured (dev); otherwise the token must verify. */
@@ -145,6 +158,13 @@ export async function needsStepUp(
   hasPassword: boolean,
 ): Promise<Response | null> {
   if (await isFresh(db, cookie)) return null;
+  const user = await validateSession(db, cookie);
+  if (!user) return unauthenticated(c);
+  const key = await db
+    .select({ id: credentials.id })
+    .from(credentials)
+    .where(eq(credentials.userId, user.id))
+    .get();
   return c.json(
     {
       error: 'REAUTH_REQUIRED',
@@ -152,6 +172,9 @@ export async function needsStepUp(
         ? 'Confirm your password to continue.'
         : 'Sign in with Google again, or use a password reset link from the sign-in page.',
       canUsePassword: hasPassword,
+      canUsePasskey: !!key,
+      canUseGoogle: user.hasGoogle,
+      accountId: user.id,
       windowMs: SUDO_WINDOW_MS,
     },
     403,

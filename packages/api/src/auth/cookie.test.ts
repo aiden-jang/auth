@@ -139,7 +139,7 @@ describe('clearing a cookie', () => {
       (c) => clearChallengeCookie(c, 'passkey_challenge'),
     );
     expect(cookie).toContain('passkey_challenge=;');
-    expect(cookie).toContain('Domain=.aidenjang.com');
+    expect(cookie).not.toContain('Domain=.aidenjang.com');
   });
 });
 

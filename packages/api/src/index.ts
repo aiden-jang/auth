@@ -4,7 +4,7 @@ import { isSecureRequest } from './auth/cookie.js';
 import { cors } from 'hono/cors';
 import { DEFAULT_CSP, harden } from './harden.js';
 import { onUnhandledError, requestIdFrom } from './requestId.js';
-import { authOrigins } from './http/origins.js';
+import { accountsOrigins, authOrigins } from './http/origins.js';
 import type { Env2 } from './http/context.js';
 import discoveryRoutes from './routes/discovery.js';
 import accountRoutes from './routes/account.js';
@@ -66,7 +66,11 @@ app.use('/auth/*', async (c, next) => {
 app.use('/auth/*', async (c, next) => {
   const origin = c.req.header('Origin');
   const allowed = authOrigins(c.env, c.req.url);
-  if (origin && !allowed.has(origin) && !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method)) {
+  if (
+    origin &&
+    !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) &&
+    !accountsOrigins(c.env, c.req.url).has(origin)
+  ) {
     return c.json({ error: 'ORIGIN_NOT_ALLOWED', message: 'That is not allowed from here.' }, 403);
   }
   return cors({

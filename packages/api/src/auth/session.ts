@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
 import { sessions, users } from '../db/schema.js';
 import { generateToken, hashToken } from './token.js';
@@ -29,6 +29,10 @@ export async function createSession(
   db: DB,
   userId: string,
   meta: SessionMeta = {},
+  proof: { method: 'password' | 'google' | 'passkey'; verified: boolean; at?: Date } | null = {
+    method: 'password',
+    verified: true,
+  },
 ): Promise<{ token: string; expiresAt: Date }> {
   const token = generateToken();
   const id = await hashToken(token);
@@ -41,11 +45,30 @@ export async function createSession(
     device: meta.device ?? null,
     location: meta.location ?? null,
     lastSeenAt: now,
-    // Signing in IS proving who you are, so a brand-new session starts inside the step-up window.
-    // Otherwise every fresh login would be asked for the password it just accepted.
-    reauthAt: now,
+    proofMethod: proof?.method ?? null,
+    userVerified: proof?.verified ?? false,
+    reauthAt: proof?.verified ? (proof.at ?? now) : null,
   });
   return { token, expiresAt };
+}
+
+/** A reset can finish while a login is verifying the old password. Never release that token. */
+export async function createPasswordSession(
+  db: DB,
+  userId: string,
+  verifiedHash: string,
+  meta: SessionMeta = {},
+  proof?: Parameters<typeof createSession>[3],
+) {
+  const session = await createSession(db, userId, meta, proof);
+  const owner = await db
+    .select({ id: users.id })
+    .from(users)
+    .where(and(eq(users.id, userId), eq(users.passwordHash, verifiedHash)))
+    .get();
+  if (owner) return session;
+  await revokeSession(db, session.token);
+  return null;
 }
 
 /** Resolve a raw token to its user, or null if missing/expired (expired rows are pruned). */

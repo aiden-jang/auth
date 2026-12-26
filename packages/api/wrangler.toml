@@ -50,6 +50,7 @@ custom_domain = true
 [observability]
 enabled = true
 head_sampling_rate = 1
+redact_query_string = true
 
 # Anonymous analytics has its own rate bucket, separate from sign-in and room actions.
 [[ratelimits]]

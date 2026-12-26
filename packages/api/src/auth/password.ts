@@ -1,7 +1,7 @@
-// PBKDF2-HMAC-SHA256 via Web Crypto. Native to Workers (argon2 WASM libs are out:
-// Workers disallow runtime WebAssembly.compile). Cloudflare caps PBKDF2 at 100,000
-// iterations, so that's the ceiling here. Encoded as: pbkdf2$<iters>$<salt>$<hash>.
-const ITERATIONS = 100_000;
+const LEGACY = 100_000;
+const TARGET = 600_000;
+export const needsUpgrade = (stored: string, cost?: string) =>
+  cost === String(TARGET) && stored.startsWith('pbkdf2$' + LEGACY + '$');
 const KEY_LEN = 32;
 const SALT_LEN = 16;
 
@@ -41,17 +41,25 @@ function timingSafeEqual(a: Uint8Array, b: Uint8Array): boolean {
   return diff === 0;
 }
 
-export async function hashPassword(password: string): Promise<string> {
+export async function hashPassword(password: string, cost?: string): Promise<string> {
   const salt = crypto.getRandomValues(new Uint8Array(SALT_LEN));
-  const hash = await derive(password, salt, ITERATIONS);
-  return `pbkdf2$${ITERATIONS}$${toB64(salt)}$${toB64(hash)}`;
+  const iterations = cost === String(TARGET) ? TARGET : LEGACY;
+  const hash = await derive(password, salt, iterations);
+  return `pbkdf2$${iterations}$${toB64(salt)}$${toB64(hash)}`;
 }
 
 export async function verifyPassword(stored: string, password: string): Promise<boolean> {
   const parts = stored.split('$');
   if (parts.length !== 4 || parts[0] !== 'pbkdf2') return false;
   const iterations = Number(parts[1]);
-  if (!Number.isFinite(iterations) || iterations <= 0) return false;
-  const actual = await derive(password, fromB64(parts[2] ?? ''), iterations);
-  return timingSafeEqual(actual, fromB64(parts[3] ?? ''));
+  if (iterations !== LEGACY && iterations !== TARGET) return false;
+  let salt: Uint8Array, expected: Uint8Array;
+  try {
+    salt = fromB64(parts[2] ?? '');
+    expected = fromB64(parts[3] ?? '');
+  } catch {
+    return false;
+  }
+  if (salt.length !== SALT_LEN || expected.length !== KEY_LEN) return false;
+  return timingSafeEqual(await derive(password, salt, iterations), expected);
 }

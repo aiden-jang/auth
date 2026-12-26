@@ -8,7 +8,8 @@ import {
 } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { WebAuthnAbortService } from '@simplewebauthn/browser';
-import { authApi } from '../lib/api';
+import { ContinueSession } from '../components/ContinueSession';
+import { authApi, type AuthUser } from '../lib/api';
 import { returnAppFor, safeReturnTo } from '../lib/returnTo';
 import { AuthCard, buttonClass, inputClass, labelClass } from '../components/AuthCard';
 import { AccountIcon } from '../components/AccountIcon';
@@ -52,12 +53,30 @@ export function LoginPage(): ReactNode {
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(
     params.get('error') === 'google_failed'
-      ? params.get('reason') === 'provider_access_denied'
-        ? 'Google sign-in was canceled. Try again or use another sign-in method.'
-        : 'Google sign-in failed. Please try again.'
+      ? params.get('reason') === 'link_required'
+        ? 'Sign in to your existing account, then connect Google in Sign-in & security.'
+        : params.get('reason') === 'provider_access_denied'
+          ? 'Google sign-in was canceled. Try again or use another sign-in method.'
+          : 'Google sign-in failed. Please try again.'
       : null,
   );
   const [loading, setLoading] = useState(false);
+  const destination = returnApp && safeReturnTo(returnTo);
+  const [session, setSession] = useState<AuthUser | null>(null);
+  const [dismissed, setDismissed] = useState(false);
+  useEffect(() => {
+    if (!destination || dismissed || carriedEmail) return;
+    let cancelled = false;
+    void authApi
+      .me()
+      .then(({ user }) => {
+        if (!cancelled) setSession(user);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [destination, dismissed, carriedEmail]);
   const turnstile = useTurnstile();
   const loginRequest = useRef<AbortController | null>(null);
   useLayoutEffect(
@@ -108,6 +127,8 @@ export function LoginPage(): ReactNode {
   }
 
   const returning = step === 'methods';
+  const canContinue =
+    destination && session && !dismissed && !returning && !loading && !password && !error;
   const passwordForm = (
     <form onSubmit={(e) => void onSubmit(e)} className="space-y-4">
       {returning ? (
@@ -141,6 +162,7 @@ export function LoginPage(): ReactNode {
             placeholder="you@example.com"
             value={email}
             onChange={(e) => {
+              setDismissed(true);
               setEmail(e.target.value);
               setError(null);
             }}
@@ -197,6 +219,7 @@ export function LoginPage(): ReactNode {
   );
 
   const chooseAnotherAccount = () => {
+    setDismissed(true);
     setEmail('');
     setPassword('');
     setError(null);
@@ -220,15 +243,17 @@ export function LoginPage(): ReactNode {
 
   return (
     <AuthCard
-      title={heading}
+      title={canContinue ? 'Continue to ' + returnApp?.name : heading}
       subtitle={
-        step === 'choose'
-          ? 'Remembered only on this device.'
-          : returning
-            ? undefined
-            : returnApp
-              ? 'Use your aidenjang account to continue.'
-              : greeting
+        canContinue
+          ? undefined
+          : step === 'choose'
+            ? 'Remembered only on this device.'
+            : returning
+              ? undefined
+              : returnApp
+                ? 'Use your aidenjang account to continue.'
+                : greeting
       }
       returnApp={returnApp}
       header={
@@ -236,7 +261,7 @@ export function LoginPage(): ReactNode {
           Create an account
         </Link>
       }
-      footer={footer}
+      footer={canContinue ? null : footer}
     >
       {error && (
         <p
@@ -246,7 +271,9 @@ export function LoginPage(): ReactNode {
           {error}
         </p>
       )}
-      {step === 'choose' ? (
+      {canContinue && session && destination ? (
+        <ContinueSession user={session} destination={destination} onSwitch={chooseAnotherAccount} />
+      ) : step === 'choose' ? (
         <RecentAccounts
           accounts={recentAccounts}
           onChoose={(chosen) => {

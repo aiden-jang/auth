@@ -34,7 +34,7 @@ function comments(source, isCss) {
 const files = [
   ...globSync('packages/*/{src,test,e2e}/**/*.{ts,tsx,css}'),
   ...globSync('scripts/*.mjs'),
-];
+].map((file) => file.replaceAll('\\', '/'));
 const isSrc = (f) => f.includes('/src/') && !/\.test\.tsx?$/.test(f);
 
 let srcLines = 0;

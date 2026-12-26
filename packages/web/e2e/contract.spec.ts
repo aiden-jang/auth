@@ -9,7 +9,7 @@ import { expect, test } from '@playwright/test';
  */
 
 const AUTH = 'http://localhost:34100';
-const password = 'correct horse battery staple';
+const password = 'violet journal oak wander';
 
 test('an unauthenticated caller is refused, not guessed at', async ({ request }) => {
   const res = await request.get(`${AUTH}/auth/me`, { headers: {} });

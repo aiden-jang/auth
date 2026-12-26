@@ -1,12 +1,13 @@
 /* Getting in for the first time, and proving the address afterwards. */
 import { Hono } from 'hono';
 import { writeEvent } from '../events.js';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb } from '../db/client.js';
 import { users } from '../db/schema.js';
-import { hashPassword, verifyPassword } from '../auth/password.js';
-import { createSession } from '../auth/session.js';
+import { passwordIssue } from '../../../shared/passwordPolicy.js';
+import { hashPassword, needsUpgrade, verifyPassword } from '../auth/password.js';
+import { createPasswordSession } from '../auth/session.js';
 import { setSessionCookie } from '../auth/cookie.js';
 import { consumeToken, issueToken } from '../auth/verification.js';
 import { sendEmail } from '../email.js';
@@ -19,6 +20,7 @@ import {
   MIN,
   newSignInAlert,
   overLimit,
+  recipientLimited,
   rateLimited,
   publicUser,
   sessionMeta,
@@ -34,12 +36,17 @@ const app = new Hono<Env2>();
  * A precomputed hash so a login for a missing email costs the same as a real verify
  * (no account enumeration via timing). Computed once, lazily.
  */
-let dummyHash: Promise<string> | null = null;
-const getDummyHash = (): Promise<string> => (dummyHash ??= hashPassword('timing-equalizer'));
+const dummyHashes = new Map<string, Promise<string>>();
+function getDummyHash(cost: string | undefined) {
+  const key = cost ?? 'legacy';
+  const value = dummyHashes.get(key) ?? hashPassword('timing-equalizer', cost);
+  dummyHashes.set(key, value);
+  return value;
+}
 
 const registerBody = z.object({
   email: z.string().email(),
-  password: z.string().min(8).max(200),
+  password: z.string().max(400),
   displayName: z.string().trim().min(1).max(80),
   turnstileToken: z.string().optional(),
   returnTo: z.string().optional(),
@@ -56,6 +63,9 @@ app.post('/auth/register', async (c) => {
   const db = createDb(c.env);
   const email = parsed.data.email.trim().toLowerCase();
   const displayName = parsed.data.displayName.trim();
+  const issue = passwordIssue(parsed.data.password);
+  if (issue) return c.json({ error: 'PASSWORD_POLICY', message: issue }, 400);
+  if (await recipientLimited(c, 'register', email, 5, 60 * MIN)) return rateLimited(c);
 
   const existing = await db
     .select({ id: users.id })
@@ -66,11 +76,17 @@ app.post('/auth/register', async (c) => {
     return c.json({ error: 'EMAIL_TAKEN', message: 'That email is already registered.' }, 409);
 
   const id = crypto.randomUUID();
-  await db
-    .insert(users)
-    .values({ id, email, passwordHash: await hashPassword(parsed.data.password), displayName });
+  const passwordHash = await hashPassword(parsed.data.password, c.env.PASSWORD_ITERATIONS);
+  await db.insert(users).values({
+    id,
+    email,
+    passwordHash,
+    displayName,
+  });
   const meta = sessionMeta(c);
-  const { token, expiresAt } = await createSession(db, id, meta);
+  const session = await createPasswordSession(db, id, passwordHash, meta);
+  if (!session) return unauthenticated(c);
+  const { token, expiresAt } = session;
   await recordSecurityEvent(db, id, 'account_created', meta);
   writeEvent(c.env, 'account_created', 'password');
   setSessionCookie(c, token, expiresAt);
@@ -102,7 +118,7 @@ app.post('/auth/register', async (c) => {
 
 const loginBody = z.object({
   email: z.string().email(),
-  password: z.string().min(1),
+  password: z.string().min(1).max(400),
   turnstileToken: z.string().optional(),
 });
 
@@ -116,23 +132,26 @@ app.post('/auth/login', async (c) => {
 
   const db = createDb(c.env);
   const email = parsed.data.email.trim().toLowerCase();
+  if (await recipientLimited(c, 'login', email, 20, 5 * MIN)) return rateLimited(c);
   const user = await db.select().from(users).where(eq(users.email, email)).get();
-  if (!user) {
-    await verifyPassword(await getDummyHash(), parsed.data.password);
+  const cost = c.env.PASSWORD_ITERATIONS;
+  writeEvent(c.env, 'sign_in_started', 'password');
+  const matches = await verifyPassword(
+    user?.passwordHash ?? (await getDummyHash(cost)),
+    parsed.data.password,
+  );
+  if (!matches || !user?.passwordHash)
     return c.json({ error: 'INVALID_CREDENTIALS', message: 'Wrong email or password.' }, 401);
-  }
-  if (!user.passwordHash) {
-    // Passwordless (Google) account: no password to check.
-    return c.json(
-      {
-        error: 'USE_GOOGLE',
-        message: 'This account uses Google sign-in. Use "Continue with Google".',
-      },
-      400,
-    );
-  }
-  if (!(await verifyPassword(user.passwordHash, parsed.data.password))) {
-    return c.json({ error: 'INVALID_CREDENTIALS', message: 'Wrong email or password.' }, 401);
+  if (needsUpgrade(user.passwordHash, cost)) {
+    const upgraded = await hashPassword(parsed.data.password, cost);
+    const [updated] = await db
+      .update(users)
+      .set({ passwordHash: upgraded })
+      .where(and(eq(users.id, user.id), eq(users.passwordHash, user.passwordHash)))
+      .returning({ id: users.id });
+    if (!updated) return unauthenticated(c);
+    user.passwordHash = upgraded;
+    writeEvent(c.env, 'password_upgraded');
   }
   const meta = sessionMeta(c);
   const alert = await newSignInAlert(
@@ -145,7 +164,9 @@ app.post('/auth/login', async (c) => {
     ).toString(),
     'password',
   );
-  const { token, expiresAt } = await createSession(db, user.id, meta);
+  const session = await createPasswordSession(db, user.id, user.passwordHash, meta);
+  if (!session) return unauthenticated(c);
+  const { token, expiresAt } = session;
   await recordSecurityEvent(db, user.id, 'signed_in', meta, 'password');
   writeEvent(c.env, 'signed_in', 'password');
   deliverSignInAlert(c, user.email, alert);
@@ -160,6 +181,7 @@ app.post('/auth/login', async (c) => {
 });
 
 app.post('/auth/verify-email', async (c) => {
+  if (await overLimit(c, 'verify-email', 20, 10 * MIN)) return rateLimited(c);
   const parsed = z
     .object({ token: z.string().min(1) })
     .safeParse(await c.req.json().catch(() => null));
@@ -189,6 +211,7 @@ app.post('/auth/resend-verification', async (c) => {
   if (user.emailVerified) return c.json({ ok: true, alreadyVerified: true });
   const parsed = resendBody.safeParse(c.req.raw.body ? await c.req.json().catch(() => null) : {});
   if (!parsed.success) return c.json({ error: 'ValidationError' }, 400);
+  if (await recipientLimited(c, 'resend-verify', user.email, 5, 60 * MIN)) return rateLimited(c);
   const { returnTo } = parsed.data;
   const token = await issueToken(db, user.id, 'verify');
   const sent = await sendEmail(c.env, {

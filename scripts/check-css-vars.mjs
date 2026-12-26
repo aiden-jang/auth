@@ -3,7 +3,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative } from 'node:path';
 
-const ROOT = new URL('..', import.meta.url).pathname;
+const ROOT = join(import.meta.dirname, '..');
 const SRC = join(ROOT, 'packages/web/src');
 
 /* Properties set by something this scan cannot see. An entry here is a promise that some runtime

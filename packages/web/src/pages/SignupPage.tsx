@@ -1,3 +1,7 @@
+import {
+  minimumPasswordLength,
+  passwordIssue as validatePassword,
+} from '../../../shared/passwordPolicy';
 import { useLayoutEffect, useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { Link, useLocation, useSearchParams } from 'react-router-dom';
 import { authApi } from '../lib/api';
@@ -68,6 +72,11 @@ export function SignupPage(): ReactNode {
     if (password !== confirmPassword) {
       setCheckPassword(true);
       e.currentTarget.querySelector<HTMLInputElement>('#confirm-password')?.focus();
+      return;
+    }
+    const issue = validatePassword(password);
+    if (issue) {
+      setError(issue);
       return;
     }
     const request = new AbortController();
@@ -223,7 +232,7 @@ export function SignupPage(): ReactNode {
             <div className="create-entry" onBlur={() => setCheckPassword(true)}>
               <div className="create-label">
                 <label htmlFor="password">Password</label>
-                <span id="password-hint">8+ characters</span>
+                <span id="password-hint">15+ characters</span>
               </div>
               <PasswordInput
                 id="password"
@@ -238,7 +247,7 @@ export function SignupPage(): ReactNode {
                   setError(null);
                 }}
                 required
-                minLength={8}
+                minLength={minimumPasswordLength}
               />
             </div>
             <div>
@@ -258,7 +267,7 @@ export function SignupPage(): ReactNode {
                     setError(null);
                   }}
                   required
-                  minLength={8}
+                  minLength={minimumPasswordLength}
                 />
               </div>
               {passwordIssue && (

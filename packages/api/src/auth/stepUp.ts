@@ -9,13 +9,24 @@ import { hashToken } from './token.js';
 /** Not extended by activity: a window since you last proved who you are, not since you last clicked. */
 export const SUDO_WINDOW_MS = 10 * 60 * 1000;
 
-/** Falls back to `createdAt`: creating a session did involve authenticating, at that moment. */
 export async function reauthAgeMs(db: DB, token: string): Promise<number | null> {
   const id = await hashToken(token);
-  let row: { reauthAt: Date | null; createdAt: Date } | undefined;
+  let row:
+    | {
+        reauthAt: Date | null;
+        proofMethod: string | null;
+        userVerified: boolean | null;
+        expiresAt: Date;
+      }
+    | undefined;
   try {
     row = await db
-      .select({ reauthAt: sessions.reauthAt, createdAt: sessions.createdAt })
+      .select({
+        reauthAt: sessions.reauthAt,
+        proofMethod: sessions.proofMethod,
+        userVerified: sessions.userVerified,
+        expiresAt: sessions.expiresAt,
+      })
       .from(sessions)
       .where(eq(sessions.id, id))
       .get();
@@ -30,12 +41,16 @@ export async function reauthAgeMs(db: DB, token: string): Promise<number | null>
     console.error('[step-up] freshness read failed, treating session as unproven:', error);
     return null;
   }
-  if (!row) return null;
-  const provedAt = row.reauthAt ?? row.createdAt;
-  const age = Date.now() - provedAt.getTime();
-  /* Null, never NaN: NaN fails `age >= WINDOW` too, so it reached `new Date(NaN)` and toISOString()
-     threw a RangeError that 500d identity for every app. */
-  return Number.isFinite(age) ? age : null;
+  if (
+    !row?.reauthAt ||
+    !row.userVerified ||
+    !row.proofMethod ||
+    !['password', 'google', 'passkey'].includes(row.proofMethod) ||
+    !(row.expiresAt.getTime() > Date.now())
+  )
+    return null;
+  const age = Date.now() - row.reauthAt.getTime();
+  return Number.isFinite(age) && age >= 0 ? age : null;
 }
 
 /** Unknown sessions are never fresh. */
@@ -45,9 +60,17 @@ export async function isFresh(db: DB, token: string): Promise<boolean> {
 }
 
 /** Record that this session just proved itself. */
-export async function stampReauth(db: DB, token: string): Promise<void> {
+export async function stampReauth(
+  db: DB,
+  token: string,
+  proofMethod: 'password' | 'passkey' | 'google' = 'password',
+  at = new Date(),
+): Promise<void> {
   const id = await hashToken(token);
-  await db.update(sessions).set({ reauthAt: new Date() }).where(eq(sessions.id, id));
+  await db
+    .update(sessions)
+    .set({ reauthAt: at, proofMethod, userVerified: true })
+    .where(eq(sessions.id, id));
 }
 
 /** When the current sudo window closes, for the UI to count down against. Null if not fresh. */

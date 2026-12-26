@@ -6,7 +6,7 @@ import { linkEmailedTo } from './mail';
  * answers correctly; only this knows whether a person can get through them in a browser.
  */
 
-const password = 'correct horse battery staple';
+const password = 'violet journal oak wander';
 
 function freshEmail(): string {
   return `e2e-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;
@@ -41,6 +41,9 @@ test('register, verify by the emailed link, sign out and back in', async ({ page
   await expect(page.getByText('Unverified', { exact: true })).toBeVisible();
 
   await page.goto(await linkEmailedTo(email, '/verify-email'));
+  await expect(page.getByRole('button', { name: 'Confirm my email' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
   await expect(page.getByRole('heading', { name: 'Email verified', exact: true })).toBeVisible();
 
   await page.getByRole('link', { name: 'Go to your account', exact: true }).click();
@@ -89,6 +92,9 @@ test('a wrong password says so and signs nobody in', async ({ page }) => {
 /* A link somebody re-clicked a week later has to say so, not sit on "Confirming...". */
 test('a spent or bogus verification link fails plainly', async ({ page }) => {
   await page.goto('/verify-email?token=nothing-like-a-real-token');
+  await expect(page.getByRole('button', { name: 'Confirm my email' })).toBeVisible();
+  await expect(page).not.toHaveURL(/token=/);
+  await page.getByRole('button', { name: 'Confirm my email' }).click();
   await expect(
     page.getByRole('heading', { name: 'Link expired or invalid', exact: true }),
   ).toBeVisible();
@@ -99,8 +105,19 @@ test('a spent or bogus verification link fails plainly', async ({ page }) => {
 });
 
 /* Every test runs in a fresh context, so this is the never-held-a-passkey case. */
-test('a fresh browser is never asked for a passkey or a security key', async ({ page }) => {
+test('a fresh browser offers a passkey without automatically prompting', async ({ page }) => {
   await page.goto('/login');
   await expect(page.getByLabel('Email', { exact: true })).toBeVisible();
-  await expect(page.getByRole('button', { name: /passkey/i })).toHaveCount(0);
+  const passkey = page.getByRole('button', { name: /passkey/i });
+  // WebKit on Windows exposes a placeholder object without a credentials API.
+  const canSignIn = await page.evaluate(
+    () =>
+      typeof window.PublicKeyCredential === 'function' &&
+      typeof navigator.credentials?.get === 'function',
+  );
+  if (canSignIn) await expect(passkey).toBeVisible();
+  else {
+    await expect(passkey).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Log in', exact: true })).toBeEnabled();
+  }
 });

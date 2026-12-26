@@ -49,11 +49,10 @@ not from that Worker. Keep every sibling deployment trusted, validate sessions o
 and require recent proof for sensitive credential changes.
 
 `SameSite=Lax` limits cross-site cookie use, but sibling subdomains are same-site. Accounts also
-checks state-changing browser requests against its own origin and explicitly configured app
-origins. Credentialed CORS controls browser response access and is not a substitute for that
+restricts browser writes to its own UI origin. Configured app origins can read allowed responses. Credentialed CORS controls browser response access and is not a substitute for that
 request check. Server-to-server SDK calls without an Origin header remain supported.
 
-OAuth callbacks require the stored state token. Return destinations are independently checked
+OAuth callbacks require a matching browser-bound, single-use transaction. Return destinations are independently checked
 in the browser and service; production handoffs use approved HTTPS hosts. Local handoffs stay
 on HTTP(S) loopback destinations, and embedded URL credentials are rejected.
 

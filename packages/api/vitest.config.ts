@@ -21,6 +21,10 @@ export default defineConfig(async () => {
         },
       }),
     ],
-    test: { setupFiles: ['./test/apply-migrations.ts'], fileParallelism: false },
+    test: {
+      setupFiles: ['./test/apply-migrations.ts'],
+      fileParallelism: false,
+      ...(process.platform === 'win32' ? { testTimeout: 30000, hookTimeout: 30000 } : {}),
+    },
   };
 });

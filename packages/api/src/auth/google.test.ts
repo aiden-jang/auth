@@ -28,6 +28,8 @@ describe('where a sign-in is allowed to land', () => {
    * the `@`. `//evil.com` inherits the current scheme and is a URL, not a path.
    */
   it.each([
+    ['an unregistered sibling', 'https://unregistered.aidenjang.com/'],
+    ['an unexpected port', 'https://worth.aidenjang.com:8081/'],
     ['a foreign origin', 'https://evil.com/x'],
     ['a scheme-relative url', '//evil.com'],
     ['a javascript url', 'javascript:alert(1)'],
@@ -67,7 +69,7 @@ describe('where a sign-in is allowed to land', () => {
     );
   });
 
-  it('accepts the apex and any subdomain of it', () => {
+  it('accepts the apex and registered apps', () => {
     expect(safeAppRedirect('https://aidenjang.com/x', PROD)).toBe('https://aidenjang.com/x');
     expect(safeAppRedirect('https://bloomnote.aidenjang.com/g/1', PROD)).toBe(
       'https://bloomnote.aidenjang.com/g/1',
@@ -106,9 +108,18 @@ describe('the callback url given to Google', () => {
   });
 });
 
-describe('the consent screen url', () => {
-  const url = () =>
-    new URL(googleAuthUrl('client-123', `${PROD}/auth/google/callback`, 'state-xyz'));
+describe('the consent screen url', async () => {
+  const consent = new URL(
+    await googleAuthUrl(
+      'client-123',
+      PROD + '/auth/google/callback',
+      'state-xyz',
+      'nonce',
+      'verifier',
+      false,
+    ),
+  );
+  const url = () => consent;
 
   it('points at Google', () => {
     expect(url().origin + url().pathname).toBe('https://accounts.google.com/o/oauth2/v2/auth');

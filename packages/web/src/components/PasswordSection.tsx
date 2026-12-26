@@ -1,3 +1,7 @@
+import {
+  minimumPasswordLength,
+  passwordIssue as validatePassword,
+} from '../../../shared/passwordPolicy';
 import type { StepUp } from './StepUpPrompt';
 import { useRef, useState, type FormEvent, type ReactNode } from 'react';
 import { useReturnFocus } from '../lib/useReturnFocus';
@@ -52,6 +56,11 @@ export function PasswordSection({
     if (newPw !== confirmPw) {
       setPwError({ message: 'Enter the same password in both fields.', mismatch: true });
       e.currentTarget.querySelector<HTMLInputElement>('#confirm-new-password')?.focus();
+      return;
+    }
+    const issue = validatePassword(newPw);
+    if (issue) {
+      setPwError({ message: issue });
       return;
     }
     setPwSaving(true);
@@ -157,7 +166,7 @@ export function PasswordSection({
           <div className="password-entry">
             <div className="password-caption">
               <label htmlFor="new-password">New password</label>
-              <span id="password-length">8+ characters</span>
+              <span id="password-length">15+ characters</span>
             </div>
             <PasswordInput
               id="new-password"
@@ -167,7 +176,7 @@ export function PasswordSection({
               onChange={setNewPw}
               describedBy="password-length"
               required
-              minLength={8}
+              minLength={minimumPasswordLength}
               autoFocus={!user.hasPassword}
             />
           </div>
@@ -183,7 +192,7 @@ export function PasswordSection({
               value={confirmPw}
               onChange={setConfirmPw}
               required
-              minLength={8}
+              minLength={minimumPasswordLength}
               invalid={pwError?.mismatch}
               describedBy={pwError?.mismatch ? 'password-mismatch' : undefined}
             />

@@ -16,7 +16,21 @@ do not break product operations. Browser counters are best effort, not unique-us
 account counts; do not present them as retention or exact billing data.
 
 - Page categories: account, forgot_password, login, logout, other, privacy, reset_password, signup, terms, verify_email.
-- Action names: existing server-side product events; no additional browser actions.
+- Browser actions are `passkey_prompt_opened` and `passkey_prompt_dismissed`. These count explicit
+  attempts and cancellations, including device timeouts. Conditional autofill is excluded.
+
+## Sign-in baseline
+
+Before and after rollout, compare like-for-like windows on the same deployment tier.
+Use `sign_in_started` and `signed_in` grouped by method. Starts count password checks, Google
+redirects and submitted passkey assertions. Compare `reset_requested` with `password_reset`.
+The request total includes unknown addresses, so this ratio is directional. Inspect
+`google_callback_failed` by purpose and fixed failure category. Track `password_upgraded` and
+count remaining legacy records with an aggregate query in D1. Never export individual hashes.
+
+Use Workers metrics for CPU and D1 usage. Filter invocation logs to the exact /auth/me path
+for latency percentiles and the fraction of unavailable responses. Count 401 separately.
+Do not join anonymous data to the account security history.
 
 Dataset columns: `index1/blob1` app, `blob2` event, `blob3` fixed page category for
 `page_view`, `blob4` empty, `double1` count. Existing app-specific product events keep

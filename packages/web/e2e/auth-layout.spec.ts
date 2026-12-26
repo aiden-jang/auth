@@ -170,7 +170,22 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
     'aria-current',
     'page',
   );
-  await expect(page.getByRole('link', { name: 'Connect', exact: true })).toBeVisible();
+  const connect = page.getByRole('button', { name: 'Connect', exact: true });
+  await expect(connect).toBeVisible();
+  await page.route('**/auth/google/link', (route) =>
+    route.fulfill({
+      status: 403,
+      json: { error: 'REAUTH_REQUIRED', canUsePassword: true, accountId: user.id },
+    }),
+  );
+  const start = page.waitForRequest('**/auth/google/link');
+  await connect.click();
+  expect((await start).method()).toBe('POST');
+  const prompt = page.getByRole('dialog', { name: 'Connect Google?' });
+  await expect(prompt).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(prompt).toHaveCount(0);
+  await expect(connect).toBeEnabled();
   await expect(page).not.toHaveURL(/error=|reason=/);
   await page.reload();
   await expect(navigation.getByRole('link', { name: 'Sign-in', exact: true })).toHaveAttribute(

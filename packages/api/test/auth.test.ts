@@ -12,6 +12,8 @@ import {
   webauthnChallenges,
 } from '../src/db/schema.js';
 import { issueToken } from '../src/auth/verification.js';
+import { replacePassword } from '../src/auth/passwordUpdate.js';
+import { hashPassword } from '../src/auth/password.js';
 import { hashToken } from '../src/auth/token.js';
 import { createSession } from '../src/auth/session.js';
 import type { Env } from '../src/env.js';
@@ -72,7 +74,7 @@ describe('registration', () => {
     const email = freshEmail();
     const res = await post('/auth/register', {
       email,
-      password: 'password123',
+      password: 'sunset meadow railcar',
       displayName: 'Ada',
     });
     expect(res.status).toBe(201);
@@ -83,7 +85,7 @@ describe('registration', () => {
 
     const row = await db().select().from(users).where(eq(users.email, email)).get();
     expect(row?.passwordHash).toBeTruthy();
-    expect(row?.passwordHash).not.toContain('password123'); // never stored in the clear
+    expect(row?.passwordHash).not.toContain('sunset meadow railcar'); // never stored in the clear
     expect(row?.passwordHash?.startsWith('pbkdf2$')).toBe(true);
   });
 
@@ -91,7 +93,7 @@ describe('registration', () => {
     const { email } = await register();
     const res = await post('/auth/register', {
       email,
-      password: 'password123',
+      password: 'sunset meadow railcar',
       displayName: 'Dupe',
     });
     expect(res.status).toBe(409);
@@ -106,7 +108,7 @@ describe('registration', () => {
       (
         await post('/auth/register', {
           email: 'not-an-email',
-          password: 'password123',
+          password: 'sunset meadow railcar',
           displayName: 'X',
         })
       ).status,
@@ -252,9 +254,9 @@ describe('password reset tokens', () => {
     expect((await get('/auth/me', cookie)).status).toBe(401);
 
     // Token is single-use.
-    expect((await post('/auth/reset-password', { token, newPassword: 'another-one' })).status).toBe(
-      400,
-    );
+    expect(
+      (await post('/auth/reset-password', { token, newPassword: 'another-long-one' })).status,
+    ).toBe(400);
   });
 
   it('rejects an expired token', async () => {
@@ -395,11 +397,11 @@ describe('set password (passwordless account)', () => {
 });
 
 describe('login for a Google-only account', () => {
-  it('points the user at Google instead of checking a password', async () => {
+  it('returns the same credential refusal as an incorrect password', async () => {
     const g = await registerGoogle();
     const res = await post('/auth/login', { email: g.email, password: 'anything-at-all' });
-    expect(res.status).toBe(400);
-    expect(((await res.json()) as { error: string }).error).toBe('USE_GOOGLE');
+    expect(res.status).toBe(401);
+    expect(((await res.json()) as { error: string }).error).toBe('INVALID_CREDENTIALS');
   });
 });
 
@@ -922,7 +924,9 @@ describe('session hygiene on credential changes', () => {
     const unlinked = await post('/auth/disconnect-google', {}, rotated);
     expect(unlinked.status).toBe(200);
     expect((await get('/auth/me', otherCookie)).status).toBe(401);
-    expect((await get('/auth/me', sessionCookie(unlinked)!)).status).toBe(200);
+    const current = await get('/auth/me', sessionCookie(unlinked)!);
+    expect(current.status).toBe(200);
+    expect(await current.json()).toMatchObject({ sudoUntil: null });
   });
 
   it('records what happened in the security activity log', async () => {
@@ -1030,7 +1034,7 @@ describe('passkeys', () => {
     expect(options.challenge).toBeTruthy();
     // Discoverable, or "sign in" could not work without typing an email first.
     expect(options.authenticatorSelection.residentKey).toBe('required');
-    expect(res.headers.getSetCookie().some((c) => c.startsWith('platform_webauthn='))).toBe(true);
+    expect(res.headers.getSetCookie().some((c) => c.startsWith('__Host-webauthn_'))).toBe(true);
   });
 
   /*
@@ -1041,12 +1045,16 @@ describe('passkeys', () => {
   it('spends a challenge even on a failed attempt', async () => {
     const { cookie } = await register();
     const optionsRes = await post('/auth/passkeys/register/options', {}, cookie);
+    const { flow } = (await optionsRes.json()) as { flow: string };
     const challengeCookie = optionsRes.headers
       .getSetCookie()
-      .find((c) => c.startsWith('platform_webauthn='))!
+      .find((c) => c.startsWith('__Host-webauthn_'))!
       .split(';')[0]!;
 
-    const body = { response: { id: 'nope', rawId: 'nope', type: 'public-key', response: {} } };
+    const body = {
+      flow,
+      response: { id: 'nope', rawId: 'nope', type: 'public-key', response: {} },
+    };
     const first = await post(
       '/auth/passkeys/register/verify',
       body,
@@ -1066,15 +1074,16 @@ describe('passkeys', () => {
     const a = await register();
     const b = await register();
     const optionsRes = await post('/auth/passkeys/register/options', {}, a.cookie);
+    const { flow } = (await optionsRes.json()) as { flow: string };
     const challengeCookie = optionsRes.headers
       .getSetCookie()
-      .find((c) => c.startsWith('platform_webauthn='))!
+      .find((c) => c.startsWith('__Host-webauthn_'))!
       .split(';')[0]!;
 
     // b presents a's challenge. Without the owner check this would bind a key to the wrong account.
     const res = await post(
       '/auth/passkeys/register/verify',
-      { response: { id: 'x', rawId: 'x', type: 'public-key', response: {} } },
+      { flow, response: { id: 'x', rawId: 'x', type: 'public-key', response: {} } },
       `${b.cookie}; ${challengeCookie}`,
     );
     expect(((await res.json()) as { error: string }).error).toBe('NO_CHALLENGE');
@@ -1097,13 +1106,15 @@ describe('passkeys', () => {
 
   it('refuses a credential it has never seen', async () => {
     const optionsRes = await post('/auth/passkeys/login/options', {});
+    const { flow } = (await optionsRes.json()) as { flow: string };
     const challengeCookie = optionsRes.headers
       .getSetCookie()
-      .find((c) => c.startsWith('platform_webauthn='))!
+      .find((c) => c.startsWith('__Host-webauthn_'))!
       .split(';')[0]!;
     const res = await post(
       '/auth/passkeys/login/verify',
       {
+        flow,
         response: {
           id: 'never-registered',
           rawId: 'never-registered',
@@ -1121,14 +1132,16 @@ describe('passkeys', () => {
     const { id, cookie } = await register();
     const credId = await seedPasskey(id);
     const optionsRes = await post('/auth/passkeys/login/options', {});
+    const { flow } = (await optionsRes.json()) as { flow: string };
     const challengeCookie = optionsRes.headers
       .getSetCookie()
-      .find((c) => c.startsWith('platform_webauthn='))!
+      .find((c) => c.startsWith('__Host-webauthn_'))!
       .split(';')[0]!;
 
     const res = await post(
       '/auth/passkeys/login/verify',
       {
+        flow,
         response: {
           id: credId,
           rawId: credId,
@@ -1215,4 +1228,136 @@ describe('passkeys', () => {
       ((await (await get('/auth/passkeys', cookie)).json()) as { passkeys: unknown[] }).passkeys,
     ).toHaveLength(1);
   });
+});
+
+describe('credential transition safeguards', () => {
+  it('rolls back a failed grant revocation and permits a clean retry', async () => {
+    const me = await register();
+    const token = await issueToken(db(), me.id, 'reset');
+    const before = await db().select().from(users).where(eq(users.id, me.id)).get();
+    await testEnv.DB.prepare(
+      "CREATE TRIGGER fail_reset BEFORE DELETE ON auth_tokens WHEN OLD.purpose = 'reset' BEGIN SELECT RAISE(ABORT, 'synthetic rollback'); END",
+    ).run();
+    try {
+      await expect(
+        replacePassword(db(), { reset: token }, 'new words for retry', undefined),
+      ).rejects.toThrow();
+    } finally {
+      await testEnv.DB.prepare('DROP TRIGGER fail_reset').run();
+    }
+    const after = await db().select().from(users).where(eq(users.id, me.id)).get();
+    expect(after?.passwordHash).toBe(before?.passwordHash);
+    expect(after?.emailVerified).toBe(before?.emailVerified);
+    expect((await get('/auth/me', me.cookie)).status).toBe(200);
+    expect(
+      (await post('/auth/reset-password', { token, newPassword: 'new words for retry' })).status,
+    ).toBe(200);
+    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+  });
+
+  it('uses a mailbox grant to add the first password and preserves the Google identity', async () => {
+    const me = await registerGoogle();
+    const token = await issueToken(db(), me.id, 'reset');
+    const password = 'first replacement phrase';
+    expect((await post('/auth/reset-password', { token, newPassword: password })).status).toBe(200);
+    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+    const login = await post('/auth/login', { email: me.email, password });
+    expect(login.status).toBe(200);
+    expect(await login.json()).toMatchObject({
+      user: { id: me.id, hasGoogle: true, hasPassword: true, emailVerified: true },
+    });
+  });
+
+  it('limits reset delivery to one recipient across multiple client addresses', async () => {
+    const me = await register();
+    for (let n = 0; n < 6; n++) {
+      const response = await SELF.fetch(BASE + '/auth/forgot-password', {
+        method: 'POST',
+        headers: { ...json, 'cf-connecting-ip': '192.0.2.' + (n + 1) },
+        body: JSON.stringify({ email: me.email.toUpperCase() }),
+      });
+      expect(response.status).toBe(200);
+      expect(await response.json()).toEqual({ ok: true });
+    }
+    expect(
+      await db().select().from(authTokens).where(eq(authTokens.purpose, 'reset')),
+    ).toHaveLength(5);
+  });
+  it('allows only one password reset across concurrent links and clears all grants', async () => {
+    const me = await register();
+    const tokens = await Promise.all([
+      issueToken(db(), me.id, 'reset'),
+      issueToken(db(), me.id, 'reset'),
+    ]);
+    const updates = await Promise.all(
+      tokens.map((token, i) =>
+        post('/auth/reset-password', { token, newPassword: 'replacement phrase ' + i }),
+      ),
+    );
+    expect(updates.map((x) => x.status).sort()).toEqual([200, 400]);
+    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+    expect(
+      await db().select().from(authTokens).where(eq(authTokens.purpose, 'reset')),
+    ).toHaveLength(0);
+  });
+  it('invalidates pending recovery when the current password changes', async () => {
+    const me = await register();
+    const token = await issueToken(db(), me.id, 'reset');
+    const change = await post(
+      '/auth/change-password',
+      { currentPassword: me.password, newPassword: 'new long password phrase' },
+      me.cookie,
+    );
+    expect(change.status).toBe(200);
+    expect(
+      (await post('/auth/reset-password', { token, newPassword: 'outdated link phrase' })).status,
+    ).toBe(400);
+    expect((await get('/auth/me', sessionCookie(change)!)).status).toBe(200);
+  });
+  it('enforces the same password policy on new credentials without spending recovery links', async () => {
+    const me = await register();
+    const token = await issueToken(db(), me.id, 'reset');
+    for (const password of ['only fourteen!', '1234567890123456', '🌎'.repeat(9)]) {
+      const res = await post('/auth/reset-password', { token, newPassword: password });
+      expect(await res.json()).toMatchObject({ error: 'PASSWORD_POLICY' });
+      expect(
+        (await post('/auth/register', { email: freshEmail(), displayName: 'Test', password }))
+          .status,
+      ).toBe(400);
+    }
+    expect(
+      (await post('/auth/reset-password', { token, newPassword: 'quiet mountain bridge' })).status,
+    ).toBe(200);
+  });
+  it('rejects a login ceremony used to confirm a sensitive operation', async () => {
+    const me = await register();
+    const res = await post('/auth/passkeys/login/options', {});
+    const cookie = res.headers.getSetCookie()[0]!.split(';')[0];
+    const { flow } = (await res.json()) as { flow: string };
+    const bad = await post(
+      '/auth/passkeys/reauth/verify',
+      { flow, response: { id: 'unknown' } },
+      me.cookie + '; ' + cookie,
+    );
+    expect(await bad.json()).toMatchObject({ error: 'NO_CHALLENGE' });
+  });
+  it('retains old short passwords and upgrades only after a successful login', async () => {
+    const me = await register();
+    const legacy = await hashPassword('old-1234');
+    await db().update(users).set({ passwordHash: legacy }).where(eq(users.id, me.id));
+    const login = async (password: string) =>
+      app.fetch(
+        new Request(BASE + '/auth/login', {
+          method: 'POST',
+          headers: json,
+          body: JSON.stringify({ email: me.email, password }),
+        }),
+        { ...testEnv, PASSWORD_ITERATIONS: '600000' },
+        createExecutionContext(),
+      );
+    expect((await login('not right')).status).toBe(401);
+    expect((await db().select().from(users).get())?.passwordHash).toBe(legacy);
+    expect((await login('old-1234')).status).toBe(200);
+    expect((await db().select().from(users).get())?.passwordHash?.split('$')[1]).toBe('600000');
+  }, 30000);
 });

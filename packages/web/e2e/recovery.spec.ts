@@ -4,7 +4,7 @@ import { linkEmailedTo } from './mail';
 /* Forgetting a password and getting back in: the one flow where a break locks people out with no
    way round it. */
 
-const password = 'correct horse battery staple';
+const password = 'violet journal oak wander';
 
 function freshEmail(): string {
   return `reset-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@test.dev`;

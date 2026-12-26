@@ -3,7 +3,7 @@ import {
   startAuthentication,
   startRegistration,
 } from '@simplewebauthn/browser';
-import { authApi, type AuthUser, type Passkey } from './api';
+import { authApi, isReauthRequired, type AuthUser, type Passkey } from './api';
 
 /* Cancelling is normal, not an error: a red banner for a dismissed OS prompt teaches people the
  * button is broken. */
@@ -11,18 +11,6 @@ import { authApi, type AuthUser, type Passkey } from './api';
 /** Cheap, synchronous, no prompt. */
 export function passkeysSupported(): boolean {
   return typeof window !== 'undefined' && typeof window.PublicKeyCredential === 'function';
-}
-
-/** Whether this device could hold a passkey. Not whether anyone here has one. */
-export async function passkeysLikely(): Promise<boolean> {
-  if (!passkeysSupported()) return false;
-  try {
-    const available =
-      await window.PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable?.();
-    return available !== false;
-  } catch {
-    return false;
-  }
 }
 
 const USED_HERE_KEY = 'aidenjang:passkey-on-this-device';
@@ -84,11 +72,25 @@ function toOutcome(err: unknown): Outcome<never> {
 
 export async function addPasskey(label?: string): Promise<Outcome<Passkey>> {
   try {
-    const { options } = await authApi.passkeyRegisterOptions();
+    const { options, flow } = await authApi.passkeyRegisterOptions();
     const response = await startRegistration({ optionsJSON: options as never });
-    const { passkey } = await authApi.passkeyRegisterVerify(response, label);
+    const { passkey } = await authApi.passkeyRegisterVerify(response, flow, label);
     rememberPasskeyOnThisDevice();
     return { kind: 'ok', value: passkey };
+  } catch (err) {
+    if (isReauthRequired(err)) throw err;
+    return toOutcome(err);
+  }
+}
+
+export async function confirmPasskey(signal: AbortSignal): Promise<Outcome<true>> {
+  try {
+    const { options, flow } = await authApi.passkeyProofOptions();
+    if (signal.aborted) return { kind: 'cancelled' };
+    const response = await startAuthentication({ optionsJSON: options as never });
+    if (signal.aborted) return { kind: 'cancelled' };
+    await authApi.passkeyProofVerify(response, flow);
+    return { kind: 'ok', value: true };
   } catch (err) {
     return toOutcome(err);
   }
@@ -101,14 +103,14 @@ export async function signInWithPasskey({
   signal,
 }: { autofill?: boolean; signal?: AbortSignal } = {}): Promise<Outcome<AuthUser>> {
   try {
-    const { options } = await authApi.passkeyLoginOptions(signal);
+    const { options, flow } = await authApi.passkeyLoginOptions(signal);
     if (signal?.aborted) return { kind: 'cancelled' };
     const response = await startAuthentication({
       optionsJSON: options as never,
       useBrowserAutofill: autofill,
     });
     if (signal?.aborted) return { kind: 'cancelled' };
-    const { user } = await authApi.passkeyLoginVerify(response, signal);
+    const { user } = await authApi.passkeyLoginVerify(response, flow, signal);
     if (signal?.aborted) return { kind: 'cancelled' };
     rememberPasskeyOnThisDevice();
     return { kind: 'ok', value: user };

@@ -2,6 +2,7 @@ import { env } from 'cloudflare:test';
 import { and, eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import {
+  createPasswordSession,
   createSession,
   revokeAllSessions,
   revokeSession,
@@ -40,6 +41,11 @@ const rowFor = async (token: string) =>
     .get();
 
 describe('sessions', () => {
+  it('refuses to issue a session after the verified password was replaced', async () => {
+    const userId = await seedUser({ passwordHash: 'replaced' });
+    expect(await createPasswordSession(db(), userId, 'previous')).toBeNull();
+    expect(await db().select().from(sessions).where(eq(sessions.userId, userId))).toHaveLength(0);
+  });
   /*
    * The row id is the hash, never the token. Anyone who reads the sessions table -- a backup, a
    * D1 console, a SQL injection elsewhere -- gets nothing they can present as a cookie.
@@ -215,6 +221,16 @@ describe('one-time email tokens', () => {
       .where(and(eq(authTokens.id, id), eq(authTokens.purpose, 'reset')))
       .get();
     expect(left).toBeUndefined();
+  });
+
+  it('lets only one concurrent consumer claim a verification', async () => {
+    const userId = await seedUser();
+    const token = await issueToken(db(), userId, 'verify');
+    const results = await Promise.all([
+      consumeToken(db(), token, 'verify'),
+      consumeToken(db(), token, 'verify'),
+    ]);
+    expect(results.filter(Boolean)).toEqual([userId]);
   });
 
   it('gives a reset an hour and a verification a day', async () => {
