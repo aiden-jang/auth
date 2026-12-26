@@ -52,11 +52,14 @@ describe('sessions', () => {
    */
   it('stores only a hash, so the table holds nothing replayable', async () => {
     const userId = await seedUser();
-    const { token } = await createSession(db(), userId);
+    const { token, legacyToken } = await createSession(db(), userId);
 
     const all = await db().select().from(sessions).all();
     const stored = JSON.stringify(all);
     expect(stored).not.toContain(token);
+    expect(stored).not.toContain(legacyToken);
+    expect(all.map((r) => r.legacyId)).toContain(await hashToken(legacyToken));
+    expect(await validateSession(db(), legacyToken)).toBeNull();
     expect(all.map((r) => r.id)).toContain(await hashToken(token));
   });
 

@@ -1,7 +1,7 @@
 # Accounts API
 
 The [Accounts Worker](../packages/api) serves the identity API and account interface.
-Participating apps forward the session cookie from their own Workers using
+Participating apps resolve sessions from their own Workers using
 [`@aidenjang/auth-client`](../packages/client). See the [platform overview](../PLATFORM.md)
 for app-specific access models and [Adding another app](#adding-another-app) for integration steps.
 
@@ -13,21 +13,16 @@ for app-specific access models and [Adding another app](#adding-another-app) for
 
 ## Auth model
 
-- Login and register set the session cookie **`platform_session`** (httpOnly, `SameSite=Lax`),
-  scoped to `COOKIE_DOMAIN` (`.aidenjang.com`) in production. Sibling hosts receive this cookie
-  even when their apps use independent sessions.
-- Participating apps normally resolve sessions on the server.
-  - Sign-in / sign-out are **full-page redirects** to the auth origin (`/login`, `/logout`
-    with a `return_to`), so the cookie is set by a top-level navigation.
-  - An app validates a request **server-side** by forwarding the incoming cookie to the auth
-    service's `GET /auth/me` (see `@aidenjang/auth-client`). Each app surfaces the result at its
-    own same-origin `/me` endpoint.
-- Protected endpoints return `401` without a valid session. "Auth" column below: **public** =
-  no session needed, **session** = requires the cookie.
-
-Only the Accounts UI origin may make browser writes. The explicit `CORS_ORIGINS` entries
-allow credentialed reads. Rejected writes return `403 ORIGIN_NOT_ALLOWED`. Server requests
-without Origin still work. All `/auth/*` responses, including refusals, are `no-store`.
+- Accounts uses a host-only `__Host-accounts` cookie, or `accounts_local` on plain HTTP
+  loopback. Migrated apps use `__Host-<clientId>-session` on their own HTTPS host. These
+  are independent random credentials. Production cookies use HttpOnly, Secure, Path=/ and SameSite=Lax.
+- During migration, a separate `platform_session` credential scoped to `COOKIE_DOMAIN`
+  supports legacy app identity lookup. Pre-migration sessions work only for this legacy flow.
+  The next Accounts visit requires sign-in. The old domain cookie cannot supply recent proof.
+- Session endpoints return `401` without a valid credential. All `/auth/*` responses, including
+  refusals, are `no-store`. Only the Accounts UI origin may make browser writes. Configured
+  `CORS_ORIGINS` can read the legacy lookup. Rejected origins receive `403 ORIGIN_NOT_ALLOWED`.
+  Origin-free server calls remain supported except for the browser authorization decision.
 
 New passwords must have 15–200 Unicode code points and pass the common password check.
 The API returns `PASSWORD_POLICY` and an actionable message. Existing passwords still work.
@@ -38,19 +33,22 @@ account or a wrong password. Registration retains `409 EMAIL_TAKEN`.
 
 ## Auth service: `packages/api`
 
-| Method | Path                        | Auth    | Rate | Notes                                                                   |
-| ------ | --------------------------- | ------- | ---- | ----------------------------------------------------------------------- |
-| GET    | `/health`                   | public  |      | Liveness: `{ status, service }`                                         |
-| POST   | `/auth/register`            | public  | ✓    | `{ email, password, displayName }` → sets session                       |
-| POST   | `/auth/login`               | public  | ✓    | `{ email, password }` → sets session                                    |
-| POST   | `/auth/logout`              | public  |      | Clears the session; harmless without one                                |
-| GET    | `/auth/me`                  | session |      | `{ user, sudoUntil }`, or `401` signed out                              |
-| POST   | `/auth/forgot-password`     | public  | ✓    | `{ email }` → identical successful response for known/unknown addresses |
-| POST   | `/auth/reset-password`      | public  | ✓    | `{ token, newPassword }`                                                |
-| POST   | `/auth/verify-email`        | public  | ✓    | Explicit confirmation of a one-time email link                          |
-| POST   | `/auth/resend-verification` | session | ✓    | Re-sends to the address on the account                                  |
-| POST   | `/auth/update-profile`      | session |      | `{ displayName }`                                                       |
-| GET    | `/auth/export`              | session |      | Account data, including safe passkey metadata; credentials excluded     |
+| Method | Path                        | Auth     | Rate | Notes                                                                            |
+| ------ | --------------------------- | -------- | ---- | -------------------------------------------------------------------------------- |
+| GET    | `/health`                   | public   |      | Liveness: `{ status, service }`                                                  |
+| POST   | `/auth/register`            | public   | ✓    | `{ email, password, displayName }` → sets session                                |
+| POST   | `/auth/login`               | public   | ✓    | `{ email, password }` → sets session                                             |
+| POST   | `/auth/logout`              | public   |      | Revokes this browser's parent and children. Ambiguous credentials fail closed.   |
+| GET    | `/auth/me`                  | legacy   |      | `{ user }` with id, email, displayName and emailVerified only                    |
+| GET    | `/auth/central/me`          | session  |      | `{ user, sudoUntil }` including credential settings for Accounts                 |
+| GET    | `/auth/authorize`           | public   | ✓    | Query `request` returns `{ clientId, origin, user: { id, email } or null }`      |
+| POST   | `/auth/authorize`           | decision | ✓    | `{ request, accountId, action }` returns `{ redirectTo }` for the fixed callback |
+| POST   | `/auth/forgot-password`     | public   | ✓    | `{ email }` → identical successful response for known/unknown addresses          |
+| POST   | `/auth/reset-password`      | public   | ✓    | `{ token, newPassword }`                                                         |
+| POST   | `/auth/verify-email`        | public   | ✓    | Explicit confirmation of a one-time email link                                   |
+| POST   | `/auth/resend-verification` | session  | ✓    | Re-sends to the address on the account                                           |
+| POST   | `/auth/update-profile`      | session  |      | `{ displayName }`                                                                |
+| GET    | `/auth/export`              | session  |      | Account data, including safe passkey metadata; credentials excluded              |
 
 `GET /auth/export` includes the profile, sign-in methods, active devices, the complete stored security history, and
 passkey labels, backup status, and timestamps. Passkey credential IDs and keys are excluded,
@@ -119,13 +117,48 @@ The Rate column marks per-IP limits. Registration, login, reset requests and ver
 
 ## Adding another app
 
-New apps live in their own repo and integrate with auth as a client:
+Register a dedicated HTTPS origin in `packages/shared/sessionClients.ts` and add the app’s
+branding and approved destination. Give it its own named Worker entrypoint and provision
+only that binding to the app Worker. A client ID in a body cannot select another entrypoint.
 
-1. `pnpm add @aidenjang/auth-client`, and build the app as a Cloudflare Worker on its own origin.
-2. Validate sessions **server-side** by forwarding the incoming `platform_session` cookie to this
-   service's `/auth/me`; never add per-app login. Expose a same-origin `/me` for the frontend.
-3. Redirect to the shared auth origin for sign-in/out with `loginUrl` / `logoutUrl` (+ `return_to`).
-4. Register approved return origins in `packages/shared/destinations.ts`. Add the app's origin to auth's `CORS_ORIGINS` if it calls `/auth/*` cross-origin.
+| Client    | Binding entrypoint on `aidenjang-auth` | Exact callback                                  |
+| --------- | -------------------------------------- | ----------------------------------------------- |
+| worth     | WorthSessions                          | `https://worth.aidenjang.com/auth/callback`     |
+| bloomnote | BloomnoteSessions                      | `https://bloomnote.aidenjang.com/auth/callback` |
+| mrrp      | MrrpSessions                           | `https://mrrp.aidenjang.com/auth/callback`      |
+| owewell   | OwewellSessions                        | `https://owewell.aidenjang.com/auth/callback`   |
+
+Use the [app-session adapter](../packages/client) for the app’s same-origin handlers.
+Keep the local path, query and fragment in the temporary app-only browser transaction.
+Start only on user action. The browser visits Accounts with a random request handle valid
+for ten minutes. The decision requires an exact Accounts Origin and the displayed account
+ID (null when signed out). `continue` needs a live central session. A changed account returns 409. `cancel` consumes the request and returns `error=access_denied` with the original state.
+
+### Private service contract
+
+The binding accepts JSON POSTs to `https://accounts.internal` with the assigned `clientId`,
+without browser cookies or Origin. The public HTTP Worker does not expose these operations.
+
+| Operation   | Additional fields                                           | Successful response                                                |
+| ----------- | ----------------------------------------------------------- | ------------------------------------------------------------------ |
+| `/begin`    | `redirectUri`, random `state`, S256 `codeChallenge`         | `{ request }`                                                      |
+| `/exchange` | `redirectUri`, `state`, `code`, `codeVerifier`              | `{ token, expiresAt }` with absolute UTC expiry                    |
+| `/resolve`  | `token`                                                     | `{ user }` with the same four identity fields as the legacy lookup |
+| `/revoke`   | `token` and/or `pending` (up to 32 browser flow challenges) | `{ ok: true }`                                                     |
+
+The single-use code expires after 60 seconds. Redemption rotates any existing app session for
+that parent and client. The app callback immediately redirects to the validated local target.
+Suppress query logging, referrers and caching. Keep session credentials out of URLs.
+
+Resolve every protected request, reconnect and privileged action on a live connection.
+Keep ownership and quota checks local. A missing cookie or `401 INVALID_SESSION` means signed
+out. `400 INVALID_GRANT` rejects a transaction. Treat `403 INVALID_CLIENT` as a configuration
+problem. On a timeout, malformed response, rate limit or service failure deny protected work
+and preserve user data. Avoid positive caching and automatic sign-in after local logout.
+
+App logout revokes only the corresponding child and pending browser flows. Use the Accounts
+`/logout` confirmation for browser-wide sign-out. Parent expiry, device revocation, password
+reset or account deletion invalidate linked sessions even if an app cookie remains.
 
 ## Anonymous analytics
 

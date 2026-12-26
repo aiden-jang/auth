@@ -58,7 +58,7 @@ export default defineConfig({
         // production serves it and what e2e/production.spec.ts loads.
         `pnpm --filter @aidenjang/auth-web build && ` +
         `pnpm --filter @aidenjang/auth-api db:migrate:local && ` +
-        `pnpm --filter @aidenjang/auth-api exec wrangler dev ` +
+        `pnpm --filter @aidenjang/auth-api exec wrangler dev test/https.worker.mjs ` +
         `--var APP_URL:http://localhost:34110 --var TURNSTILE_SECRET: --var RESEND_API_KEY: ` +
         `> "${WORKER_LOG}" 2>&1`,
       env: { VITE_GOOGLE_ENABLED: 'true', VITE_TURNSTILE_SITE_KEY: '0x4AAAAAADxBNTw4CP1ZhzK1' },

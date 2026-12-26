@@ -1,4 +1,4 @@
-import { and, eq } from 'drizzle-orm';
+import { and, eq, gt, or } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
 import { sessions, users } from '../db/schema.js';
 import { generateToken, hashToken } from './token.js';
@@ -16,6 +16,12 @@ export interface SessionUser {
   hasGoogle: boolean;
 }
 
+export interface IssuedSession {
+  token: string;
+  legacyToken: string;
+  expiresAt: Date;
+}
+
 export interface SessionMeta {
   device?: string | null;
   location?: string | null;
@@ -24,7 +30,7 @@ export interface SessionMeta {
 /** How often validateSession refreshes last_seen_at, so it isn't a DB write on every request. */
 const LAST_SEEN_THROTTLE_MS = 5 * 60 * 1000;
 
-/** Create a session, return the raw token (store the hash) and its expiry. */
+/** Independent credentials share one revocation boundary. Only their hashes are stored. */
 export async function createSession(
   db: DB,
   userId: string,
@@ -33,13 +39,16 @@ export async function createSession(
     method: 'password',
     verified: true,
   },
-): Promise<{ token: string; expiresAt: Date }> {
+): Promise<IssuedSession> {
   const token = generateToken();
+  const legacyToken = generateToken();
   const id = await hashToken(token);
   const now = new Date();
   const expiresAt = new Date(now.getTime() + SESSION_TTL_MS);
   await db.insert(sessions).values({
     id,
+    kind: 'central',
+    legacyId: await hashToken(legacyToken),
     userId,
     expiresAt,
     device: meta.device ?? null,
@@ -49,7 +58,7 @@ export async function createSession(
     userVerified: proof?.verified ?? false,
     reauthAt: proof?.verified ? (proof.at ?? now) : null,
   });
-  return { token, expiresAt };
+  return { token, legacyToken, expiresAt };
 }
 
 /** A reset can finish while a login is verifying the old password. Never release that token. */
@@ -87,15 +96,15 @@ export async function validateSession(db: DB, token: string): Promise<SessionUse
     })
     .from(sessions)
     .innerJoin(users, eq(sessions.userId, users.id))
-    .where(eq(sessions.id, id))
+    .where(and(eq(sessions.id, id), eq(sessions.kind, 'central')))
     .get();
   if (!row) return null;
-  if (row.expiresAt.getTime() < Date.now()) {
+  if (row.expiresAt.getTime() <= Date.now()) {
     await db.delete(sessions).where(eq(sessions.id, id));
     return null;
   }
   // Keep last_seen_at fresh for the active-sessions list, but throttled so it isn't a write per
-  // request (validateSession runs on every app's auth check).
+  // request to Accounts.
   if (!row.lastSeenAt || Date.now() - row.lastSeenAt.getTime() > LAST_SEEN_THROTTLE_MS) {
     await db.update(sessions).set({ lastSeenAt: new Date() }).where(eq(sessions.id, id));
   }
@@ -111,7 +120,44 @@ export async function validateSession(db: DB, token: string): Promise<SessionUse
 
 export async function revokeSession(db: DB, token: string): Promise<void> {
   const id = await hashToken(token);
-  await db.delete(sessions).where(eq(sessions.id, id));
+  await db.delete(sessions).where(and(eq(sessions.id, id), eq(sessions.kind, 'central')));
+}
+
+// During migration old apps can still identify a user. The domain cookie can name an old
+// session or a new alias, but can never serve as an Accounts credential or carry recent proof.
+export async function validateLegacySession(db: DB, token: string) {
+  const id = await hashToken(token);
+  return db
+    .select({
+      id: users.id,
+      email: users.email,
+      displayName: users.displayName,
+      emailVerified: users.emailVerified,
+    })
+    .from(sessions)
+    .innerJoin(users, eq(sessions.userId, users.id))
+    .where(
+      and(
+        gt(sessions.expiresAt, new Date()),
+        or(
+          and(eq(sessions.kind, 'legacy'), eq(sessions.id, id)),
+          and(eq(sessions.kind, 'central'), eq(sessions.legacyId, id)),
+        ),
+      ),
+    )
+    .get();
+}
+
+/** A domain cookie can revoke itself only. Signing out of Accounts revokes both tokens. */
+export async function revokeLegacySession(db: DB, token: string) {
+  const id = await hashToken(token);
+  await db.batch([
+    db.delete(sessions).where(and(eq(sessions.kind, 'legacy'), eq(sessions.id, id))),
+    db
+      .update(sessions)
+      .set({ legacyId: null })
+      .where(and(eq(sessions.kind, 'central'), eq(sessions.legacyId, id))),
+  ]);
 }
 
 /** Kill every session for a user (e.g. after a password reset). */

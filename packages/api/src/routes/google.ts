@@ -4,7 +4,7 @@ import { deleteCookie, setCookie } from 'hono/cookie';
 import { createDb } from '../db/client.js';
 import { googleTransactions, users, sessions } from '../db/schema.js';
 import { createSession, validateSession } from '../auth/session.js';
-import { getCookie, isSecureRequest, SESSION_COOKIE, setSessionCookie } from '../auth/cookie.js';
+import { getCookie, isSecureRequest, centralToken } from '../auth/cookie.js';
 import {
   googleAuthUrl,
   googleCallbackUrl,
@@ -18,6 +18,7 @@ import { recordSecurityEvent } from '../securityEvents.js';
 import { writeEvent } from '../events.js';
 import {
   deliverSignInAlert,
+  replaceBrowserSession,
   deliverCredentialAlert,
   newSignInAlert,
   sessionMeta,
@@ -41,7 +42,7 @@ async function start(c: Ctx, purpose: Purpose, returnTo: string) {
     return c.json({ error: 'GOOGLE_DISABLED' }, 404);
   if (await overLimit(c, 'google', 30, 10 * MIN)) return rateLimited(c);
   const db = createDb(c.env);
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = centralToken(c);
   let userId = null,
     sessionId = null;
   if (purpose !== 'login') {
@@ -137,7 +138,7 @@ app.get('/auth/google/callback', async (c) => {
   const code = c.req.query('code');
   if (!code || !c.env.GOOGLE_CLIENT_ID || !c.env.GOOGLE_CLIENT_SECRET)
     return fail('missing_params');
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   if (tx.sessionId && (!cookie || tx.sessionId !== (await hashToken(cookie))))
     return fail('session_changed');
   const identity = await exchangeGoogleCode(
@@ -193,7 +194,13 @@ app.get('/auth/google/callback', async (c) => {
                 db
                   .select({ id: sessions.id })
                   .from(sessions)
-                  .where(and(eq(sessions.id, tx.sessionId), gt(sessions.expiresAt, new Date()))),
+                  .where(
+                    and(
+                      eq(sessions.id, tx.sessionId),
+                      eq(sessions.kind, 'central'),
+                      gt(sessions.expiresAt, new Date()),
+                    ),
+                  ),
               ),
             ),
           )
@@ -223,7 +230,7 @@ app.get('/auth/google/callback', async (c) => {
     writeEvent(c.env, 'signed_in', 'google');
     await recordSecurityEvent(db, user.id, 'signed_in', meta, 'google');
     deliverSignInAlert(c, user.email, alert);
-    setSessionCookie(c, session.token, session.expiresAt);
+    await replaceBrowserSession(c, db, session);
   }
   return c.redirect(safeAppRedirect(tx.destination, ui));
 });

@@ -28,7 +28,7 @@ async function register(): Promise<Account> {
   expect(res.status).toBe(201);
   const cookie = res.headers
     .getSetCookie()
-    .map((c) => /(platform_session=[^;]+)/.exec(c)?.[1])
+    .map((c) => /(__Host-accounts=[^;]+)/.exec(c)?.[1])
     .find(Boolean)!;
   return { email, cookie, token: cookie.split('=')[1]! };
 }
@@ -94,7 +94,7 @@ describe('what a stale session may still do', () => {
      defence. */
   it('may still read and rename, which change nothing about signing in', async () => {
     expect(
-      (await SELF.fetch(`${BASE}/auth/me`, { headers: { cookie: account.cookie } })).status,
+      (await SELF.fetch(`${BASE}/auth/central/me`, { headers: { cookie: account.cookie } })).status,
     ).toBe(200);
     expect(
       (await post('/auth/update-profile', { displayName: 'Still Me' }, account.cookie)).status,

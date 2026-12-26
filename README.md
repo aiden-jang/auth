@@ -36,11 +36,11 @@ See [provider configuration](packages/api/DEPLOY.md) for optional local settings
 
 ## Integrate an app
 
-A participating app’s Worker forwards the HttpOnly `platform_session` cookie to `/auth/me`
-using [`@aidenjang/auth-client`](packages/client). Handle `signed-in`, `signed-out`, and
-`unavailable` separately so a service outage preserves the user’s work. The production cookie
-spans sibling subdomains. Review the [trust boundary](ARCHITECTURE.md) and
-[API contract](docs/API.md) before adding a new origin.
+Use the [app-session adapter](packages/client) for app-specific sign-in through Accounts.
+Each app keeps its own host-only credential and checks it through its assigned Worker binding.
+Existing clients can still use `platform_session` for identity lookup during migration.
+Handle `signed-in`, `signed-out` and `unavailable` separately so an outage preserves the user’s work.
+Review the [trust boundary](ARCHITECTURE.md) and [integration steps](docs/API.md#adding-another-app).
 
 The [app registry](packages/web/src/lib/apps.ts) supplies launcher links and branding for
 recognized destinations. [Some listed apps](PLATFORM.md) work independently of Accounts.

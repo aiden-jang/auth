@@ -17,7 +17,7 @@ extract a saved credential or paste a secret in a command history.
 | ------------------------------------------ | ------------------------------------------------------------------------- |
 | `APP_URL`                                  | Accounts UI origin used for email and redirect URLs                       |
 | `PASSWORD_ITERATIONS`                      | Set to `600000` only after sizing Worker CPU for stronger password writes |
-| `COOKIE_DOMAIN`                            | Shared production cookie domain; omit locally for a host-only cookie      |
+| `COOKIE_DOMAIN`                            | Legacy cookie domain only. Omit locally.                                  |
 | `CORS_ORIGINS`                             | Explicit comma-separated origins for credentialed browser reads           |
 | `EMAIL_FROM`, `RESEND_API_KEY`             | Mail sender and delivery provider credential                              |
 | `TURNSTILE_SECRET`                         | Server challenge verification; pairs with the public web site key         |
@@ -44,10 +44,19 @@ The local bot challenge is unconfigured. Production configuration is independent
 
 ## Credential rollout
 
-The four SDK consumers (Worth, Owewell, Bloomnote and mrrp) currently use the 0.2 client
-line and resolve sessions on the server. Preserve the shared cookie and the origin-free
-lookup during this release. No service binding is required. Recheck the deployed caller
-inventory, public build flags and [aggregate baseline](../../docs/ANALYTICS.md) before rollout.
+Apply migration `0010_isolate_app_sessions` before deploying the Worker. Existing rows remain
+legacy. Users need a fresh sign-in for account management and app authorization. Keep
+`COOKIE_DOMAIN` while Worth, Owewell, Bloomnote and mrrp use 0.2 clients. These clients retain
+the origin-free identity lookup and require no binding until their individual cutovers.
+
+Publish the [SDK](../client) separately. For each app, provision only its
+[assigned binding](../../docs/API.md#adding-another-app), enable query redaction and test
+with separate HTTPS hosts before switching its identity endpoint. Validate local sign-out,
+confirmed global sign-out, device revocation and unavailable responses. If a client fails,
+disable new starts and revert that app’s rollout explicitly. Never fall back to the shared
+cookie on a failed lookup. Keep the new Accounts credential checks and schema in place.
+Recheck the caller inventory and [aggregate baseline](../../docs/ANALYTICS.md) before rollout.
+
 Confirm the Turnstile site key and Worker secret together with a valid and a refused challenge.
 Test both Google callback destinations with synthetic accounts, including a linked address
 that differs from the Accounts email. Use two browser profiles for revocation. Check synced
@@ -56,8 +65,8 @@ keys, cancellation and phone-assisted sign-in on iOS Safari and Android Chrome.
 The local Worker accepted both PBKDF2 work factors. Its wall times include host scheduling
 and cannot establish a production CPU budget. No Wasm verifier ships in this release.
 
-1. Apply generated migrations before the new Worker. Existing sessions without proof metadata
-   remain valid for ordinary use. A sensitive action will ask their owner to confirm again.
+1. Verify the migration and host-only cookie flags. Confirm pre-migration credentials can
+   only use the legacy identity flow and cannot satisfy a request for recent proof.
 2. Register the exact Google callback relative to APP_URL. For local Vite use
    `http://localhost:34110/auth/google/callback`. Enable the Google
    [authentication time claim](https://developers.google.com/identity/openid-connect/openid-connect)

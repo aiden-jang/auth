@@ -98,8 +98,12 @@ async function begin(session = '', action = '') {
 }
 const reason = (res: Response) =>
   new URL(res.headers.get('location') ?? base).searchParams.get('reason');
-const signedIn = (res: Response) =>
-  res.headers.getSetCookie().some((h) => h.startsWith('platform_session='));
+const signedIn = (res: Response) => {
+  const cookies = res.headers.getSetCookie();
+  const central = cookies.some((h) => h.startsWith('__Host-accounts='));
+  expect(cookies.some((h) => h.startsWith('platform_session='))).toBe(central);
+  return central;
+};
 
 it('verifies a signed response once and returns to the intended app', async () => {
   const finish = await begin();
@@ -143,13 +147,13 @@ async function local(googleId: string | null = null) {
     displayName: 'Owner',
     passwordHash: 'fixture',
   });
-  return 'platform_session=' + (await createSession(db(), id)).token;
+  return '__Host-accounts=' + (await createSession(db(), id)).token;
 }
 it('requires explicit linking and rejects a switched session', async () => {
   const session = await local();
   expect(reason(await (await begin())())).toBe('link_required');
   const other =
-    'platform_session=' +
+    '__Host-accounts=' +
     (await createSession(db(), (await db().select().from(users).get())!.id)).token;
   expect(reason(await (await begin(session, '/link'))({}, other))).toBe('session_changed');
   expect((await db().select().from(users).get())?.googleId).toBeNull();

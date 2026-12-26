@@ -10,9 +10,8 @@ import {
   clearChallengeCookie,
   isSecureRequest,
   getCookie,
-  SESSION_COOKIE,
+  centralToken,
   setChallengeCookie,
-  setSessionCookie,
 } from '../auth/cookie.js';
 import {
   deletePasskey,
@@ -28,6 +27,7 @@ import { recordSecurityEvent } from '../securityEvents.js';
 import {
   deliverCredentialAlert,
   deliverSignInAlert,
+  replaceBrowserSession,
   MIN,
   needsStepUp,
   newSignInAlert,
@@ -74,7 +74,7 @@ app.get('/auth/passkeys', async (c) => {
 
 app.post('/auth/passkeys/register/options', async (c) => {
   if (await overLimit(c, 'passkey-reg', 10, 10 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me) return unauthenticated(c);
@@ -95,7 +95,7 @@ app.post('/auth/passkeys/register/options', async (c) => {
 });
 
 app.post('/auth/passkeys/register/verify', async (c) => {
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me) return unauthenticated(c);
@@ -153,23 +153,23 @@ app.post('/auth/passkeys/login/verify', async (c) => {
     new URL('/account?security=review#active-sessions', uiBase).toString(),
     'passkey',
   );
-  const { token, expiresAt } = await createSession(db, login.userId, meta, {
+  const session = await createSession(db, login.userId, meta, {
     method: 'passkey',
     verified: login.userVerified,
   });
   writeEvent(c.env, 'signed_in', 'passkey');
   await recordSecurityEvent(db, login.userId, 'signed_in', meta, 'passkey');
   deliverSignInAlert(c, login.email, alert);
-  setSessionCookie(c, token, expiresAt);
+  await replaceBrowserSession(c, db, session);
 
-  const user = await validateSession(db, token);
+  const user = await validateSession(db, session.token);
   return c.json({ user: user ? publicUser(user) : null, usedPasskey: login.label });
 });
 
 app.post('/auth/passkeys/reauth/options', async (c) => {
   if (await overLimit(c, 'passkey-reauth', 10, 5 * MIN)) return rateLimited(c);
   const db = createDb(c.env);
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = centralToken(c);
   const user = token ? await validateSession(db, token) : null;
   if (!token || !user) return unauthenticated(c);
   const { options, challengeId } = await startLogin(db, rp(c), {
@@ -182,7 +182,7 @@ app.post('/auth/passkeys/reauth/options', async (c) => {
 app.post('/auth/passkeys/reauth/verify', async (c) => {
   if (await overLimit(c, 'passkey-proof', 10, 5 * MIN)) return rateLimited(c);
   const db = createDb(c.env);
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = centralToken(c);
   const user = token ? await validateSession(db, token) : null;
   if (!token || !user) return unauthenticated(c);
   const body = await c.req.json<{ flow: string; response: unknown }>().catch(() => null);
@@ -214,7 +214,7 @@ app.post('/auth/passkeys/rename', async (c) => {
  * Google. A stolen cookie should not be able to strip the owner's keys off the account.
  */
 app.post('/auth/passkeys/delete', async (c) => {
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me || !cookie) return unauthenticated(c);

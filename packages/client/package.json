@@ -1,12 +1,16 @@
 {
   "name": "@aidenjang/auth-client",
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
-  "description": "Shared client: validate the platform session against the auth service; build login URLs.",
+  "description": "Resolve legacy sessions and handle isolated app sign-in with the Accounts Worker.",
   "exports": {
     ".": {
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
+    },
+    "./app-session": {
+      "types": "./dist/app-session.d.ts",
+      "default": "./dist/app-session.js"
     }
   },
   "main": "./dist/index.js",
@@ -27,5 +31,8 @@
     "@aidenjang/config": "workspace:*",
     "typescript": "^5.9.3",
     "vitest": "^4.1.12"
+  },
+  "dependencies": {
+    "oauth4webapi": "3"
   }
 }

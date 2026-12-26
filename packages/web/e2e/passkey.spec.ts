@@ -37,7 +37,7 @@ test('enroll, use a discoverable passkey and confirm removal without a password'
   await page.goto('/login');
   await page.getByRole('button', { name: 'Sign in with a passkey' }).click();
   await expect(page).toHaveURL(/\/account$/);
-  expect((await (await page.request.get('/auth/me')).json()).user.id).toBe(user.id);
+  expect((await (await page.request.get('/auth/central/me')).json()).user.id).toBe(user.id);
   await page.goto('/account#account-security');
   // Request a fresh confirmation without waiting for the ten-minute window.
   await page.route(

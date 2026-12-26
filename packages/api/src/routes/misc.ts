@@ -6,7 +6,7 @@ import { createDb } from '../db/client.js';
 import { sessions, users } from '../db/schema.js';
 import { hashToken } from '../auth/token.js';
 import { createPasswordSession, revokeAllSessions, validateSession } from '../auth/session.js';
-import { getCookie, SESSION_COOKIE, setSessionCookie } from '../auth/cookie.js';
+import { centralToken, setSessionCookie } from '../auth/cookie.js';
 import { recordSecurityEvent } from '../securityEvents.js';
 import {
   deliverCredentialAlert,
@@ -25,7 +25,7 @@ const app = new Hono<Env2>();
 // Google-only account must set a password first), so the user can never lock themselves out.
 app.post('/auth/disconnect-google', async (c) => {
   if (await overLimit(c, 'disconnect-google', 10, 5 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const sessionUser = cookie ? await validateSession(db, cookie) : null;
   if (!sessionUser) return unauthenticated(c);
@@ -57,6 +57,7 @@ app.post('/auth/disconnect-google', async (c) => {
               and(
                 eq(sessions.id, await hashToken(cookie!)),
                 eq(sessions.userId, row.id),
+                eq(sessions.kind, 'central'),
                 gt(sessions.expiresAt, new Date()),
               ),
             ),
@@ -70,9 +71,8 @@ app.post('/auth/disconnect-google', async (c) => {
   // Rotating a cookie is not a new password proof.
   const rotated = await createPasswordSession(db, row.id, row.passwordHash, meta, null);
   if (!rotated) return unauthenticated(c);
-  const { token, expiresAt } = rotated;
   writeEvent(c.env, 'google_disconnected');
-  setSessionCookie(c, token, expiresAt);
+  setSessionCookie(c, rotated);
   await recordSecurityEvent(db, row.id, 'google_disconnected', meta);
   deliverCredentialAlert(c, row.email, 'google_disconnected', meta);
   return c.json({ ok: true });

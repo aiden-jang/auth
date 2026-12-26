@@ -69,6 +69,7 @@ export async function replacePassword(
                 and(
                   eq(sessions.id, await hashToken(proof.session)),
                   eq(sessions.userId, proof.userId),
+                  eq(sessions.kind, 'central'),
                   gt(sessions.expiresAt, sql`unixepoch()`),
                 ),
               ),

@@ -8,7 +8,6 @@ import { users } from '../db/schema.js';
 import { passwordIssue } from '../../../shared/passwordPolicy.js';
 import { hashPassword, needsUpgrade, verifyPassword } from '../auth/password.js';
 import { createPasswordSession } from '../auth/session.js';
-import { setSessionCookie } from '../auth/cookie.js';
 import { consumeToken, issueToken } from '../auth/verification.js';
 import { sendEmail } from '../email.js';
 import { renderEmail } from '../emailLayout.js';
@@ -16,6 +15,7 @@ import { returnAppName } from '../returnApp.js';
 import { recordSecurityEvent } from '../securityEvents.js';
 import {
   deliverSignInAlert,
+  replaceBrowserSession,
   link,
   MIN,
   newSignInAlert,
@@ -86,10 +86,9 @@ app.post('/auth/register', async (c) => {
   const meta = sessionMeta(c);
   const session = await createPasswordSession(db, id, passwordHash, meta);
   if (!session) return unauthenticated(c);
-  const { token, expiresAt } = session;
   await recordSecurityEvent(db, id, 'account_created', meta);
   writeEvent(c.env, 'account_created', 'password');
-  setSessionCookie(c, token, expiresAt);
+  await replaceBrowserSession(c, db, session);
 
   const verifyToken = await issueToken(db, id, 'verify');
   await sendEmail(c.env, {
@@ -166,11 +165,10 @@ app.post('/auth/login', async (c) => {
   );
   const session = await createPasswordSession(db, user.id, user.passwordHash, meta);
   if (!session) return unauthenticated(c);
-  const { token, expiresAt } = session;
   await recordSecurityEvent(db, user.id, 'signed_in', meta, 'password');
   writeEvent(c.env, 'signed_in', 'password');
   deliverSignInAlert(c, user.email, alert);
-  setSessionCookie(c, token, expiresAt);
+  await replaceBrowserSession(c, db, session);
   return c.json({
     user: publicUser({
       ...user,

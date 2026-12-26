@@ -9,7 +9,7 @@ import { passwordIssue } from '../../../shared/passwordPolicy.js';
 import { replacePassword } from '../auth/passwordUpdate.js';
 import { verifyPassword } from '../auth/password.js';
 import { createPasswordSession, validateSession } from '../auth/session.js';
-import { getCookie, SESSION_COOKIE, setSessionCookie } from '../auth/cookie.js';
+import { centralToken, setSessionCookie } from '../auth/cookie.js';
 import { issueToken } from '../auth/verification.js';
 import { stampReauth, sudoUntil } from '../auth/stepUp.js';
 import { sendEmail } from '../email.js';
@@ -113,7 +113,7 @@ app.post('/auth/reset-password', async (c) => {
 
 app.post('/auth/reauth', async (c) => {
   if (await overLimit(c, 'reauth', 5, 5 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me || !cookie) return unauthenticated(c);
@@ -144,7 +144,7 @@ app.post('/auth/reauth', async (c) => {
 // everywhere else, same as a reset.
 app.post('/auth/change-password', async (c) => {
   if (await overLimit(c, 'change-password', 10, 5 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const sessionUser = cookie ? await validateSession(db, cookie) : null;
   if (!sessionUser) return unauthenticated(c);
@@ -183,10 +183,9 @@ app.post('/auth/change-password', async (c) => {
   const meta = sessionMeta(c);
   const session = await createPasswordSession(db, row.id, changed.passwordHash, meta);
   if (!session) return unauthenticated(c);
-  const { token, expiresAt } = session;
   await recordSecurityEvent(db, row.id, 'password_changed', meta);
   writeEvent(c.env, 'password_changed');
-  setSessionCookie(c, token, expiresAt);
+  setSessionCookie(c, session);
   deliverCredentialAlert(c, row.email, 'password_changed', meta);
   return c.json({ ok: true });
 });
@@ -197,7 +196,7 @@ app.post('/auth/change-password', async (c) => {
  */
 app.post('/auth/set-password', async (c) => {
   if (await overLimit(c, 'set-password', 10, 5 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const sessionUser = cookie ? await validateSession(db, cookie) : null;
   if (!sessionUser) return unauthenticated(c);
@@ -233,8 +232,7 @@ app.post('/auth/set-password', async (c) => {
   const meta = sessionMeta(c);
   const session = await createPasswordSession(db, row.id, changed.passwordHash, meta);
   if (!session) return unauthenticated(c);
-  const { token, expiresAt } = session;
-  setSessionCookie(c, token, expiresAt);
+  setSessionCookie(c, session);
   await recordSecurityEvent(db, row.id, 'password_added', meta);
   writeEvent(c.env, 'password_added');
   deliverCredentialAlert(c, row.email, 'password_added', meta);

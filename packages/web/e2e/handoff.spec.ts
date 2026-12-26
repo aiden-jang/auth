@@ -62,7 +62,7 @@ test('password recovery carries the destination from email through sign-in', asy
 
 test('an app return rechecks the active account before continuing', async ({ page }) => {
   let identity = 'first';
-  await page.route('**/auth/me', (route) =>
+  await page.route('**/auth/central/me', (route) =>
     route.fulfill({
       json: { user: { id: identity, email: identity + '@test.dev' }, sudoUntil: null },
     }),

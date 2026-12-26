@@ -13,22 +13,23 @@ import {
 /* A real 30-day session expiry. Hono refuses anything past 400 days, so a far-future date here
    would test the guard rather than the cookie. */
 const EXPIRES = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
+const SESSION = { token: 'tok', legacyToken: 'old', expiresAt: EXPIRES };
 
 /** Run one cookie helper inside a real request and hand back the Set-Cookie it produced. */
 async function setCookies(
   url: string,
   env: Partial<Env>,
   run: (c: Parameters<typeof setSessionCookie>[0]) => void,
-): Promise<[string]> {
+): Promise<[string, string | undefined]> {
   const app = new Hono<{ Bindings: Env }>();
   app.get('*', (c) => {
     run(c);
     return c.body(null, 204);
   });
   const res = await app.fetch(new Request(url), env as Env);
-  const header = res.headers.get('set-cookie');
-  expect(header, 'the helper set no cookie at all').toBeTruthy();
-  return [header!];
+  const [first, second] = res.headers.getSetCookie();
+  if (!first) throw new Error('the helper set no cookie at all');
+  return [first, second];
 }
 
 const attrs = (cookie: string): string[] =>
@@ -40,7 +41,7 @@ const attrs = (cookie: string): string[] =>
 describe('the session cookie', () => {
   it('is unreadable to scripts, https-only and scoped to the whole site', async () => {
     const [cookie] = await setCookies('https://accounts.aidenjang.com/x', {}, (c) =>
-      setSessionCookie(c, 'tok', EXPIRES),
+      setSessionCookie(c, SESSION),
     );
     expect(cookie).toContain(`${SESSION_COOKIE}=tok`);
     expect(attrs(cookie)).toEqual(
@@ -55,32 +56,47 @@ describe('the session cookie', () => {
    */
   it('is Lax, so it survives arriving from another app', async () => {
     const [cookie] = await setCookies('https://accounts.aidenjang.com/x', {}, (c) =>
-      setSessionCookie(c, 'tok', EXPIRES),
+      setSessionCookie(c, SESSION),
     );
     expect(cookie).toContain('SameSite=Lax');
     expect(cookie).not.toContain('SameSite=Strict');
   });
 
-  // One cookie shared across every app, so it must be set on the parent domain.
-  it('spans the platform when COOKIE_DOMAIN is configured', async () => {
-    const [cookie] = await setCookies(
+  it('only shares the independent legacy token when COOKIE_DOMAIN is configured', async () => {
+    const [cookie, legacy] = await setCookies(
       'https://accounts.aidenjang.com/x',
       { COOKIE_DOMAIN: '.aidenjang.com' },
-      (c) => setSessionCookie(c, 'tok', EXPIRES),
+      (c) => setSessionCookie(c, SESSION),
     );
-    expect(cookie).toContain('Domain=.aidenjang.com');
+    expect(cookie).toContain('__Host-accounts=tok');
+    expect(cookie).not.toContain('Domain=');
+    expect(legacy).toContain('platform_session=old');
+    expect(legacy).toContain('Domain=.aidenjang.com');
+    expect(attrs(legacy!)).toEqual(
+      expect.arrayContaining(['HttpOnly', 'Secure', 'SameSite=Lax', 'Path=/']),
+    );
   });
 
-  it('stays host-only when it is not', async () => {
-    const [cookie] = await setCookies('https://accounts.aidenjang.com/x', {}, (c) =>
-      setSessionCookie(c, 'tok', EXPIRES),
+  it('keeps both cookies host-only with no COOKIE_DOMAIN', async () => {
+    const [cookie, legacy] = await setCookies('https://accounts.aidenjang.com/x', {}, (c) =>
+      setSessionCookie(c, SESSION),
     );
+    expect(cookie).not.toContain('Domain=');
+    expect(legacy).not.toContain('Domain=');
+  });
+
+  it('uses a separate cookie name on plain HTTP loopback', async () => {
+    const [cookie] = await setCookies('http://localhost:34110/x', {}, (c) =>
+      setSessionCookie(c, SESSION),
+    );
+    expect(cookie).toContain('accounts_local=tok');
+    expect(cookie).not.toContain('Secure');
     expect(cookie).not.toContain('Domain=');
   });
 
   it('expires with the session it names, not when the browser is closed', async () => {
     const [cookie] = await setCookies('https://accounts.aidenjang.com/x', {}, (c) =>
-      setSessionCookie(c, 'tok', EXPIRES),
+      setSessionCookie(c, SESSION),
     );
     expect(cookie).toContain(`Expires=${EXPIRES.toUTCString()}`);
   });
@@ -115,13 +131,19 @@ describe('the challenge cookie', () => {
  */
 describe('clearing a cookie', () => {
   it('targets the same domain and path it was set on', async () => {
-    const [cookie] = await setCookies(
+    const [cookie, legacy] = await setCookies(
       'https://accounts.aidenjang.com/x',
       { COOKIE_DOMAIN: '.aidenjang.com' },
       (c) => clearSessionCookie(c),
     );
-    expect(cookie).toContain('Domain=.aidenjang.com');
+    expect(cookie).toContain('__Host-accounts=;');
+    expect(cookie).toContain('Secure');
+    expect(cookie).not.toContain('Domain=');
     expect(cookie).toContain('Path=/');
+    expect(legacy).toContain('platform_session=;');
+    expect(legacy).toContain('Domain=.aidenjang.com');
+    expect(legacy).toContain('Path=/');
+    expect(legacy).toMatch(/Max-Age=0|Expires=Thu, 01 Jan 1970/);
   });
 
   it('sends an empty value that has already expired', async () => {

@@ -7,6 +7,7 @@ import { onUnhandledError, requestIdFrom } from './requestId.js';
 import { accountsOrigins, authOrigins } from './http/origins.js';
 import type { Env2 } from './http/context.js';
 import discoveryRoutes from './routes/discovery.js';
+import authorizeRoutes from './routes/authorize.js';
 import accountRoutes from './routes/account.js';
 import disconnectGoogleRoute from './routes/misc.js';
 import googleRoutes from './routes/google.js';
@@ -15,6 +16,12 @@ import passwordRoutes from './routes/password.js';
 import sessionRoutes from './routes/sessions.js';
 import signupRoutes from './routes/signup.js';
 
+export {
+  WorthSessions,
+  BloomnoteSessions,
+  MrrpSessions,
+  OwewellSessions,
+} from './auth/appService.js';
 export { RateLimiter } from './rateLimiter.js';
 
 /* Bindings, the middleware every route sits behind, and the route groups mounted under it. */
@@ -38,6 +45,7 @@ app.use('*', async (c, next) => {
   await next();
   // On every response: a 200 with a surprising body needs correlating as much as a 500.
   c.header('x-request-id', requestId);
+  if (c.req.path === '/authorize') c.header('Cache-Control', 'no-store');
 });
 
 app.use('*', (c, next) =>
@@ -65,12 +73,9 @@ app.use('/auth/*', async (c, next) => {
 
 app.use('/auth/*', async (c, next) => {
   const origin = c.req.header('Origin');
-  const allowed = authOrigins(c.env, c.req.url);
-  if (
-    origin &&
-    !['GET', 'HEAD', 'OPTIONS'].includes(c.req.method) &&
-    !accountsOrigins(c.env, c.req.url).has(origin)
-  ) {
+  const legacyRead = c.req.path === '/auth/me' && ['GET', 'HEAD', 'OPTIONS'].includes(c.req.method);
+  const allowed = legacyRead ? authOrigins(c.env, c.req.url) : accountsOrigins(c.env, c.req.url);
+  if (origin && !allowed.has(origin)) {
     return c.json({ error: 'ORIGIN_NOT_ALLOWED', message: 'That is not allowed from here.' }, 403);
   }
   return cors({
@@ -86,6 +91,7 @@ app.get('/health', (c) => c.json({ status: 'ok', service: 'auth' }));
 /* One module per concern, so a change to passkeys is not an edit to the same file as password
    reset. Everything above still applies to each group. */
 app.route('/', discoveryRoutes);
+app.route('/', authorizeRoutes);
 app.route('/', signupRoutes);
 app.route('/', googleRoutes);
 app.route('/', passwordRoutes);

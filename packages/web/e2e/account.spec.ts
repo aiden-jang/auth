@@ -89,6 +89,7 @@ test.describe('changing the password', () => {
     await expect(page.getByText(/Password changed/)).toBeVisible();
 
     await page.getByRole('button', { name: 'Log out' }).click();
+    await page.getByRole('button', { name: 'Sign out', exact: true }).click();
     await expect(page).toHaveURL(/\/login/);
 
     await signIn(page, email, password);
@@ -244,6 +245,7 @@ test.describe('deleting the account', () => {
 test('password-manager destination survives signing in', async ({ page }) => {
   const email = await registerAndLand(page);
   await page.getByRole('button', { name: 'Log out', exact: true }).click();
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(page).toHaveURL(/\/login/);
   await page.goto('/account?password=change', { waitUntil: 'domcontentloaded' });
   await expect(page).toHaveURL(/\/login\?return_to=/);

@@ -3,7 +3,7 @@ import { LegalLayout, Section } from '../components/LegalLayout';
 
 export function PrivacyPage(): ReactNode {
   return (
-    <LegalLayout title="Privacy Policy" updated="November 14, 2026">
+    <LegalLayout title="Privacy Policy" updated="December 26, 2026">
       <p>
         Aiden Jang builds a small collection of personal apps under the name aidenjang. This is what
         they store, why, and who else sees it. Written to actually be read, because a privacy policy
@@ -115,14 +115,17 @@ export function PrivacyPage(): ReactNode {
       </Section>
 
       <Section heading="Cookies and analytics">
-        Essential cookies keep your shared login session and protect Google and passkey sign-in
-        handshakes. Recent-account email hints and a passkey-use hint stay on this device; you can
-        forget a recent account from the sign-in screen. App analytics are cookieless aggregate
-        counters. We send fixed page categories and action names, without private URLs, account IDs,
-        email addresses, names or message text. Browser counters respect Global Privacy Control and
-        Do Not Track. The public portfolio and globe also use privacy-focused traffic and
-        performance analytics. We also count how often each sign-in method is used and when a
-        password is changed or added, with no account, email or address attached.
+        Essential cookies keep you signed in and protect Google and passkey sign-in. Apps that use
+        separate sign-in cookies can read your account ID, display name, email and email
+        verification status when you confirm access. Signing out of Accounts ends connected app
+        sessions in this browser. Recent-account email hints and a passkey-use hint stay on this
+        device. You can forget a recent account from the sign-in screen. App analytics are
+        cookieless aggregate counters. We send fixed page categories and action names, without
+        private URLs, account IDs, email addresses, names or message text. Browser counters respect
+        Global Privacy Control and Do Not Track. The public portfolio and globe also use
+        privacy-focused traffic and performance analytics. We also count how often each sign-in
+        method is used and when a password is changed or added, with no account, email or address
+        attached.
       </Section>
 
       <Section heading="Who else sees your data">

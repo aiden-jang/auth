@@ -5,8 +5,8 @@ import { z } from 'zod';
 import { createDb } from '../db/client.js';
 import { credentials, securityEvents, sessions, users } from '../db/schema.js';
 import { verifyPassword } from '../auth/password.js';
-import { validateSession } from '../auth/session.js';
-import { clearSessionCookie, getCookie, SESSION_COOKIE } from '../auth/cookie.js';
+import { validateLegacySession, validateSession } from '../auth/session.js';
+import { centralToken, clearSessionCookie, legacyToken } from '../auth/cookie.js';
 import { sudoUntil } from '../auth/stepUp.js';
 import {
   MIN,
@@ -22,7 +22,13 @@ import {
 const app = new Hono<Env2>();
 
 app.get('/auth/me', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE);
+  const token = legacyToken(c);
+  const user = token ? await validateLegacySession(createDb(c.env), token) : null;
+  return user ? c.json({ user }) : unauthenticated(c);
+});
+
+app.get('/auth/central/me', async (c) => {
+  const token = centralToken(c);
   if (!token) return unauthenticated(c);
   const db = createDb(c.env);
   const user = await validateSession(db, token);
@@ -150,12 +156,12 @@ app.get('/auth/export', async (c) => {
 
 /*
  * Sessions and tokens cascade. A password account types its password; a passwordless one types its
- * own address, which anyone holding the cookie reads off /auth/me -- confirmation, not proof -- so
+ * own address, which anyone holding the cookie reads off /auth/central/me -- confirmation, not proof -- so
  * that case also has to prove the session is fresh.
  */
 app.post('/auth/delete-account', async (c) => {
   if (await overLimit(c, 'delete-account', 5, 10 * MIN)) return rateLimited(c);
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me) return unauthenticated(c);
@@ -179,7 +185,7 @@ app.post('/auth/delete-account', async (c) => {
       );
     }
     // The typed address is confirmation, not proof: anyone holding the cookie reads it off
-    // /auth/me. Setting a password and unlinking Google both already ask; deleting outright
+    // /auth/central/me. Setting a password and unlinking Google both already ask; deleting outright
     // cannot ask for less.
     const stale = await needsStepUp(c, db, cookie!, false);
     if (stale) return stale;

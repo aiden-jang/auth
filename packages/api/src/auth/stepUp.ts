@@ -1,4 +1,4 @@
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import type { DB } from '../db/client.js';
 import { sessions } from '../db/schema.js';
 import { hashToken } from './token.js';
@@ -28,7 +28,7 @@ export async function reauthAgeMs(db: DB, token: string): Promise<number | null>
         expiresAt: sessions.expiresAt,
       })
       .from(sessions)
-      .where(eq(sessions.id, id))
+      .where(and(eq(sessions.id, id), eq(sessions.kind, 'central')))
       .get();
   } catch (error) {
     /*
@@ -70,7 +70,7 @@ export async function stampReauth(
   await db
     .update(sessions)
     .set({ reauthAt: at, proofMethod, userVerified: true })
-    .where(eq(sessions.id, id));
+    .where(and(eq(sessions.id, id), eq(sessions.kind, 'central')));
 }
 
 /** When the current sudo window closes, for the UI to count down against. Null if not fresh. */

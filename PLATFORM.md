@@ -27,10 +27,12 @@ application counters do not replace provider quotas or billing controls.
 
 ## Shared sign-in
 
-Accounts sets `platform_session` on `.aidenjang.com`, with `HttpOnly`, `Secure` and `SameSite=Lax`.
-D1 stores the session token's hash. Frontend JavaScript cannot read the cookie. A participating
-app's Worker receives the cookie and forwards it to `/auth/me` through the versioned
-`@aidenjang/auth-client` package.
+Accounts sets a host-only `__Host-accounts` cookie. Participating apps can adopt
+[isolated sign-in](docs/API.md#adding-another-app) one at a time. An explicit choice in
+Accounts authorizes a single app. Its Worker redeems a short-lived code over a private
+binding and sets a separate host-only cookie. An app can sign out locally while Accounts
+and other apps stay signed in. Confirming sign-out at Accounts revokes this browser’s
+parent and all linked app sessions. Other devices keep their own sessions.
 
 The SDK distinguishes `signed-in`, `signed-out` and `unavailable`. Preserve those outcomes:
 an Accounts outage must not erase drafts, change account ownership or masquerade as a confirmed
@@ -43,14 +45,14 @@ calculators and local play have their own boundaries rather than a universal acc
 
 ## Trust and request boundaries
 
-The parent-domain cookie makes deployed sibling origins part of one trust boundary. A sibling
-Worker can receive the session secret in a request; `HttpOnly` protects it from browser scripts,
-not from that Worker. Keep every sibling deployment trusted, validate sessions on the server,
-and require recent proof for sensitive credential changes.
+The legacy `platform_session` cookie remains on `.aidenjang.com` during migration. Every
+sibling Worker receives it, so legacy app access still depends on trusted deployments.
+Accounts accepts this credential for minimal identity lookup and revocation of legacy
+access. Only the host-only credential can authorize a new app or access account settings.
 
-`SameSite=Lax` limits cross-site cookie use, but sibling subdomains are same-site. Accounts also
-restricts browser writes to its own UI origin. Configured app origins can read allowed responses. Credentialed CORS controls browser response access and is not a substitute for that
-request check. Server-to-server SDK calls without an Origin header remain supported.
+Sibling subdomains are same-site. Accounts restricts browser writes to its own UI origin,
+and credentialed reads from configured sibling origins to `/auth/me`. The new private
+bindings receive no browser cookies. Apps must ignore legacy cookies after cutover.
 
 OAuth callbacks require a matching browser-bound, single-use transaction. Return destinations are independently checked
 in the browser and service; production handoffs use approved HTTPS hosts. Local handoffs stay

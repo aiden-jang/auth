@@ -38,7 +38,7 @@ it('lists every active device in order while excluding a large expired history a
     /SEARCH sessions.*user_id=\?.*expires_at>\?/,
   );
   const response = await SELF.fetch('https://auth.test/auth/sessions', {
-    headers: { cookie: `platform_session=${token}` },
+    headers: { cookie: `__Host-accounts=${token}` },
   });
   expect(response.status).toBe(200);
   const body = (await response.json()) as {

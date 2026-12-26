@@ -7,57 +7,76 @@ import { LogoutArt } from '../components/LogoutArt';
 import { announceSessionChange } from '../lib/sessionChanges';
 
 export function LogoutPage(): ReactNode {
-  const [attempt, setAttempt] = useState(0);
-  const [failed, setFailed] = useState(false);
-  const request = useRef<{ attempt: number; promise: Promise<unknown> } | null>(null);
+  const [state, setState] = useState<'confirm' | 'pending' | 'failed'>('confirm');
+  const pending = state === 'pending';
+  const failed = state === 'failed';
+  const request = useRef<Promise<{ ok: boolean }> | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    // StrictMode subscribes twice, but the session mutation must run only once per attempt.
-    if (request.current?.attempt !== attempt)
-      request.current = { attempt, promise: authApi.logout().then(announceSessionChange) };
-    void request.current.promise
-      .then(() => {
-        if (!active) return;
-        const returnTo = new URLSearchParams(window.location.search).get('return_to');
-        window.location.replace(safeReturnTo(returnTo) ?? '/login');
-      })
-      .catch(() => {
-        if (active) setFailed(true);
-      });
-    return () => {
-      active = false;
-    };
-  }, [attempt]);
+  useEffect(
+    () => () => {
+      request.current = null;
+    },
+    [],
+  );
+
+  async function signOut() {
+    if (request.current) return;
+    setState('pending');
+    const operation = authApi.logout();
+    request.current = operation;
+    try {
+      const result = await operation;
+      if (!result.ok) throw new Error('Sign-out failed');
+      announceSessionChange();
+      if (request.current !== operation) return;
+      const returnTo = new URLSearchParams(window.location.search).get('return_to');
+      window.location.replace(safeReturnTo(returnTo) ?? '/login');
+    } catch {
+      if (request.current === operation) {
+        request.current = null;
+        setState('failed');
+      }
+    }
+  }
 
   return (
-    <AuthCard title={failed ? 'Sign-out failed' : 'Signing out'} bodyClassName="exit-session">
+    <AuthCard
+      title={pending ? 'Signing out' : failed ? 'Sign-out failed' : 'Sign out of this browser?'}
+      bodyClassName="exit-session"
+    >
       <p
         id="exit-message"
         className="auth-subtitle"
-        role={failed ? 'alert' : 'status'}
+        role={failed ? 'alert' : pending ? 'status' : undefined}
         aria-atomic="true"
       >
         {failed
           ? 'You may still be signed in to this browser.'
-          : 'Ending your session in this browser.'}
+          : pending
+            ? 'Ending your session in this browser.'
+            : 'You’ll sign out of Accounts and connected apps in this browser. Other devices will stay signed in.'}
       </p>
       <LogoutArt failed={failed} />
-      {failed ? (
-        <button
-          type="button"
-          className={buttonClass}
-          aria-describedby="exit-message"
-          onClick={() => {
-            setFailed(false);
-            setAttempt((value) => value + 1);
-          }}
-        >
-          <AccountIcon kind="refresh" />
-          Try again
-        </button>
-      ) : (
+      {pending ? (
         <div className="exit-wait" aria-hidden="true" />
+      ) : (
+        <>
+          <button
+            type="button"
+            className={buttonClass}
+            aria-describedby="exit-message"
+            onClick={() => void signOut()}
+          >
+            <AccountIcon kind={failed ? 'refresh' : 'logout'} />
+            {failed ? 'Try again' : 'Sign out'}
+          </button>
+          <a
+            href="/account"
+            className="col-span-full mt-2 py-3 text-center text-sm font-medium text-accent hover:underline"
+          >
+            Cancel
+          </a>
+        </>
       )}
     </AuthCard>
   );

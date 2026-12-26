@@ -11,7 +11,9 @@ const user = {
 };
 async function account(page: Page) {
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await page.route('**/auth/me', (route) => route.fulfill({ json: { user, sudoUntil: null } }));
+  await page.route('**/auth/central/me', (route) =>
+    route.fulfill({ json: { user, sudoUntil: null } }),
+  );
   await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: [] } }));
   await page.route('**/auth/passkeys', (route) => route.fulfill({ json: { passkeys: [] } }));
 }
@@ -30,7 +32,7 @@ test('profile editing uses the phone width and returns focus after cancel or sav
 }) => {
   await account(page);
   let saved = { ...user };
-  await page.route('**/auth/me', (route) =>
+  await page.route('**/auth/central/me', (route) =>
     route.fulfill({ json: { user: saved, sudoUntil: null } }),
   );
   await page.route('**/auth/update-profile', (route) => {

@@ -10,7 +10,7 @@ export default defineConfig({
     // In dev the auth Worker runs on :34100; proxy so the UI is same-origin with the API
     // and the session cookie flows without CORS.
     proxy: {
-      '/auth': { target: 'http://localhost:34100', changeOrigin: true },
+      '^/auth/': { target: 'http://localhost:34100', changeOrigin: true },
       '/health': { target: 'http://localhost:34100', changeOrigin: true },
     },
   },

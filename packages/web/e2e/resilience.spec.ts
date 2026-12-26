@@ -58,7 +58,7 @@ test('account save and delete buttons have readable text', async ({ page }) => {
 });
 
 async function account(page: Page, overrides = {}): Promise<void> {
-  await page.route('**/auth/me', (route) =>
+  await page.route('**/auth/central/me', (route) =>
     route.fulfill({ json: { user: { ...user, ...overrides }, sudoUntil: null } }),
   );
   await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: [] } }));
@@ -86,7 +86,7 @@ test('an account outage stays recoverable without pretending the session expired
     release = resolve;
   });
   const message = 'Account service is unavailable. Please retry.';
-  await page.route('**/auth/me', async (route) => {
+  await page.route('**/auth/central/me', async (route) => {
     await pending;
     await route.fulfill(
       unavailable
@@ -120,7 +120,9 @@ test('retry restores all app links with visible descriptions and working icons',
 }) => {
   await account(page);
   let unavailable = true;
-  await page.route('**/auth/me', (route) => (unavailable ? route.abort() : route.fallback()));
+  await page.route('**/auth/central/me', (route) =>
+    unavailable ? route.abort() : route.fallback(),
+  );
   await page.goto('/account');
   const apps = page.getByRole('region', { name: 'Apps', exact: true });
   await expect(page.getByRole('alert')).toContainText('Your apps couldn’t load');
@@ -141,6 +143,23 @@ test('retry restores all app links with visible descriptions and working icons',
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
+test('cancelling logout keeps the account and connected apps signed in', async ({ page }) => {
+  await account(page);
+  let attempts = 0;
+  await page.route('**/auth/logout', (route) => {
+    attempts++;
+    return route.fulfill({ json: { ok: true } });
+  });
+  await page.goto('/logout');
+  await expect(page.locator('#exit-message')).toContainText(
+    'Accounts and connected apps in this browser',
+  );
+  await expect(page.locator('#exit-message')).toContainText('Other devices will stay signed in');
+  await page.getByRole('link', { name: 'Cancel' }).click();
+  await expect(page.locator('.hub-identity').getByText(user.email, { exact: true })).toBeVisible();
+  expect(attempts).toBe(0);
+});
+
 test('logout waits for confirmation and offers a retry on failure', async ({ page }) => {
   let attempts = 0;
   let release!: () => void;
@@ -156,6 +175,7 @@ test('logout waits for confirmation and offers a retry on failure', async ({ pag
     await route.fulfill({ json: { ok: true } });
   });
   await page.goto('/logout');
+  await page.getByRole('button', { name: 'Sign out', exact: true }).click();
   const retry = page.getByRole('button', { name: 'Try again', exact: true });
   await expect(page.getByRole('alert')).toContainText('You may still be signed in');
   await expect(page).toHaveURL(/\/logout$/);
@@ -712,7 +732,7 @@ test('sign-out in another tab clears the account view without a reload', async (
 }) => {
   await account(page);
   let signedIn = true;
-  await page.route('**/auth/me', (route) =>
+  await page.route('**/auth/central/me', (route) =>
     signedIn
       ? route.fulfill({ json: { user } })
       : route.fulfill({ status: 401, json: { error: 'UNAUTHENTICATED' } }),
@@ -725,6 +745,7 @@ test('sign-out in another tab clears the account view without a reload', async (
     return route.fulfill({ json: { ok: true } });
   });
   await otherTab.goto('/logout');
+  await otherTab.getByRole('button', { name: 'Sign out', exact: true }).click();
   await expect(otherTab).toHaveURL(/\/login$/);
   await expect(page).toHaveURL(/\/login\?return_to=/);
 });

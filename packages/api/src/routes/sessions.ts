@@ -4,24 +4,31 @@ import { and, eq, gt, ne } from 'drizzle-orm';
 import { z } from 'zod';
 import { createDb } from '../db/client.js';
 import { sessions } from '../db/schema.js';
-import { revokeSession, validateSession } from '../auth/session.js';
+import { validateSession } from '../auth/session.js';
 import { hashToken } from '../auth/token.js';
-import { clearSessionCookie, getCookie, SESSION_COOKIE } from '../auth/cookie.js';
+import { centralToken, clearSessionCookie } from '../auth/cookie.js';
 import { recordSecurityEvent } from '../securityEvents.js';
-import { sessionMeta, signedIn, type Env2, unauthenticated } from '../http/context.js';
+import {
+  revokeBrowserSession,
+  sessionMeta,
+  signedIn,
+  type Env2,
+  unauthenticated,
+} from '../http/context.js';
 
 const app = new Hono<Env2>();
 
 app.post('/auth/logout', async (c) => {
-  const token = getCookie(c, SESSION_COOKIE);
-  if (token) await revokeSession(createDb(c.env), token);
+  // Never clear a browser credential if we cannot tell which parent to revoke.
+  if (centralToken(c) === null) return c.json({ error: 'AMBIGUOUS_SESSION' }, 400);
+  await revokeBrowserSession(c, createDb(c.env));
   clearSessionCookie(c);
   return c.json({ ok: true });
 });
 
 // The signed-in user's active sessions ("signed in on these devices"), newest activity first.
 app.get('/auth/sessions', async (c) => {
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me) return unauthenticated(c);
@@ -106,7 +113,7 @@ app.post('/auth/sessions/revoke', async (c) => {
  * theirs. Step-up guards changing how you sign in, not defending yourself.
  */
 app.post('/auth/sessions/revoke-others', async (c) => {
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   const db = createDb(c.env);
   const me = cookie ? await validateSession(db, cookie) : null;
   if (!me) return unauthenticated(c);

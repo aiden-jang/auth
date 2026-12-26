@@ -188,7 +188,7 @@ export const authApi = {
   connectGoogle: () => req<{ url: string }>('/auth/google/link', 'POST', {}),
   reauthGoogle: (returnTo: string) =>
     req<{ url: string }>('/auth/google/reauth', 'POST', { returnTo }),
-  me: () => req<{ user: AuthUser; sudoUntil: string | null }>('/auth/me', 'GET'),
+  me: () => req<{ user: AuthUser; sudoUntil: string | null }>('/auth/central/me', 'GET'),
   /** Re-confirm the current session with a password, re-opening the step-up window. */
   reauth: (password: string) =>
     req<{ ok: boolean; sudoUntil: string | null }>('/auth/reauth', 'POST', { password }),

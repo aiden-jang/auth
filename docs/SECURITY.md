@@ -9,9 +9,16 @@ GitHub runs dependency, CodeQL, and secret scans, with push protection enabled. 
 ## Identity & sessions
 
 - [Password storage and staged cost upgrade](../packages/api/DEPLOY.md). Registration and password sign-in use Cloudflare Turnstile when configured.
-- Session is an httpOnly, `Secure`, `SameSite=Lax` cookie `platform_session` scoped to
-  `.aidenjang.com`. Apps never read it in the browser; they validate server-side by forwarding
-  the cookie to the auth service's `/auth/me` (`resolveSession`).
+- Accounts and migrated apps set distinct host-only `__Host-` cookies with Secure, HttpOnly,
+  SameSite=Lax and Path=/. D1 stores token hashes. The 30-day absolute parent expiry caps
+  every child, and every protected app request requires live validation of both.
+- A separate domain cookie, `platform_session`, remains a bearer credential for legacy apps.
+  It cannot authorize a new grant, read account settings or supply recent proof. Treat all
+  sibling deployments as trusted until the last legacy consumer is retired.
+- Only the client-specific Worker entrypoint may create a pending transaction or exchange
+  a one-use code. The callback checks the browser transaction, state and S256 verifier.
+  Never log query strings, transaction cookies, private destinations or request bodies.
+  [Integration and revocation](API.md#adding-another-app) cover rollout and failure handling.
 - An app must not read an outage as a sign-out. `/auth/me` failing means the session is unproven,
   not absent: treat `unavailable` as "keep them as they were". `getSessionUser` cannot tell the two
   apart, so apps still on it read an outage as signed out.
@@ -59,7 +66,9 @@ override rather than loosening the shared default.
 
 - `SameSite=Lax` limits cookie attachment to cross-site requests. Sibling subdomains remain
   same-site, so this does not isolate one app from another.
-- Accounts restricts state-changing browser requests with Origin to its UI. Configured CORS origins support reads. Server requests without Origin remain supported.
+- Accounts restricts browser writes to its own UI. Configured sibling origins can read only
+  `/auth/me`. Existing server requests without Origin remain supported. The browser’s
+  authorization decision and the app’s start and logout actions require an exact Origin.
 
 ## Provider diagnostics
 

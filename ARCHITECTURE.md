@@ -6,14 +6,20 @@ One Worker serves the built UI and `/auth/*` API on the Accounts origin. Request
 headers, origin controls, and no-store authentication responses sit above the route groups in
 `packages/api/src/index.ts`. Health and password-manager discovery are separate from account data.
 
-The browser holds an HttpOnly session cookie. D1 stores its hash; `auth/session.ts` validates expiry
-and account ownership. Other app Workers forward the cookie through `@aidenjang/auth-client` and
-receive `signed-in`, `signed-out`, or `unavailable`. Those outcomes must not be collapsed. The SDK’s
-published contract is tested independently and is versioned separately from the service.
+Only Accounts receives the host-only `__Host-accounts` credential. D1 holds its hash and
+the session’s proof, owner and absolute expiry. A separate temporary domain cookie lets older
+Workers look up identity on `/auth/me`. That credential cannot authorize an app or manage an
+account. Each app that adopts the [new adapter](packages/client) uses its own host-only cookie.
 
-Production cookies span the parent domain: sibling apps share a trust boundary. CORS does not
-replace session checks or recent-proof requirements. Only configured app origins and the Accounts
-origin may read credentialed browser responses. Browser writes are restricted to the Accounts UI origin. Server-to-server callers need no Origin header.
+`auth/appService.ts` gives each client a distinct private Worker entrypoint. The default public
+Worker serves the account chooser and its decision route. `auth/appGrants.ts` checks the
+registered callback, state, S256 proof and live parent during exchange. A single D1 batch
+rotates the child for that parent and client and consumes the code. Lookups join the parent
+and owner on every request. Deleting the parent cascades to approved codes and children.
+
+The SDK preserves `signed-in`, `signed-out` and `unavailable` as separate outcomes. Its
+release is independent of the service. The [API contract](docs/API.md) covers browser
+origin restrictions, private bindings and migration.
 
 ## API ownership
 

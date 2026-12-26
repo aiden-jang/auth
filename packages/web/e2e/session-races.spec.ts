@@ -14,7 +14,7 @@ test('a stale device refresh cannot undo a completed sign-out or rename', async 
   const other = { ...current, id: 'other', current: false, device: 'Other laptop' };
   let sessions = [current, other];
   let delayed: { ready: () => void; release: Promise<void> } | null = null;
-  await page.route('**/auth/me', (route) =>
+  await page.route('**/auth/central/me', (route) =>
     route.fulfill({
       json: {
         user: {

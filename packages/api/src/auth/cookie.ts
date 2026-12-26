@@ -1,8 +1,11 @@
 import type { Context } from 'hono';
 import { deleteCookie, getCookie, setCookie } from 'hono/cookie';
 import type { Env } from '../env.js';
+import type { IssuedSession } from './session.js';
 
-export const SESSION_COOKIE = 'platform_session';
+export const SESSION_COOKIE = '__Host-accounts';
+const LOCAL_COOKIE = 'accounts_local';
+const LEGACY_COOKIE = 'platform_session';
 
 /*
  * Generic, not a fixed alias: Hono's Context is invariant in its env, so a concrete
@@ -16,21 +19,55 @@ type Ctx<E extends { Bindings: Env }> = Context<E>;
 // so cookies still flow in local `wrangler dev` (http).
 export function isSecureRequest<E extends { Bindings: Env }>(c: Ctx<E>): boolean {
   const { hostname, protocol } = new URL(c.req.url);
-  if (hostname === 'localhost' || hostname === '127.0.0.1') return protocol === 'https:';
+  if (hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]')
+    return protocol === 'https:';
   return true;
+}
+
+// Undefined means absent, null means present but unusable. Do not choose by path ordering
+// when the same name appears twice, or parse tokens from a comma-joined Cookie header.
+function readToken<E extends { Bindings: Env }>(
+  c: Ctx<E>,
+  name: string,
+): string | null | undefined {
+  let token: string | undefined;
+  for (const pair of c.req.header('Cookie')?.split(';') ?? []) {
+    const parts = pair.split(',');
+    for (const part of parts) {
+      const [key, value, ...extra] = part.split('=');
+      if (key?.trim() !== name) continue;
+      if (parts.length !== 1 || token !== undefined || value === undefined || extra.length)
+        return null;
+      token = value.trim();
+    }
+  }
+  if (token === undefined) return;
+  return /^[a-zA-Z0-9_-]{43}$/.test(token) ? token : null;
+}
+
+export function centralToken<E extends { Bindings: Env }>(c: Ctx<E>) {
+  return readToken(c, isSecureRequest(c) ? SESSION_COOKIE : LOCAL_COOKIE);
+}
+
+export function legacyToken<E extends { Bindings: Env }>(c: Ctx<E>) {
+  return readToken(c, LEGACY_COOKIE);
 }
 
 export function setSessionCookie<E extends { Bindings: Env }>(
   c: Ctx<E>,
-  token: string,
-  expiresAt: Date,
+  session: IssuedSession,
 ): void {
-  setCookie(c, SESSION_COOKIE, token, {
+  const secure = isSecureRequest(c);
+  const options = {
     httpOnly: true,
-    secure: isSecureRequest(c),
+    secure,
     sameSite: 'Lax',
     path: '/',
-    expires: expiresAt,
+    expires: session.expiresAt,
+  } as const;
+  setCookie(c, secure ? SESSION_COOKIE : LOCAL_COOKIE, session.token, options);
+  setCookie(c, LEGACY_COOKIE, session.legacyToken, {
+    ...options,
     ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
   });
 }
@@ -59,8 +96,11 @@ export function clearChallengeCookie<E extends { Bindings: Env }>(c: Ctx<E>, nam
 }
 
 export function clearSessionCookie<E extends { Bindings: Env }>(c: Ctx<E>): void {
-  deleteCookie(c, SESSION_COOKIE, {
+  const secure = isSecureRequest(c);
+  deleteCookie(c, secure ? SESSION_COOKIE : LOCAL_COOKIE, { path: '/', secure });
+  deleteCookie(c, LEGACY_COOKIE, {
     path: '/',
+    secure,
     ...(c.env.COOKIE_DOMAIN ? { domain: c.env.COOKIE_DOMAIN } : {}),
   });
 }

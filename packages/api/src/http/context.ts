@@ -1,11 +1,18 @@
 import type { Context } from 'hono';
 import { safeAppRedirect } from '../auth/google.js';
 import { and, desc, eq } from 'drizzle-orm';
-import { getCookie, SESSION_COOKIE } from '../auth/cookie.js';
+import { centralToken, legacyToken, setSessionCookie } from '../auth/cookie.js';
 import type { Env } from '../env.js';
 import type { DB } from '../db/client.js';
 import { credentials, securityEvents } from '../db/schema.js';
-import { validateSession, type SessionMeta, type SessionUser } from '../auth/session.js';
+import {
+  revokeLegacySession,
+  revokeSession,
+  validateSession,
+  type IssuedSession,
+  type SessionMeta,
+  type SessionUser,
+} from '../auth/session.js';
 import { hashToken } from '../auth/token.js';
 import { isFresh, SUDO_WINDOW_MS } from '../auth/stepUp.js';
 import { deviceLabel } from '../device.js';
@@ -36,8 +43,22 @@ export const rateLimited = (c: Ctx) =>
   c.json({ error: 'RATE_LIMITED', message: 'Too many attempts. Try again later.' }, 429);
 
 export async function signedIn(c: Ctx, db: DB): Promise<SessionUser | null> {
-  const cookie = getCookie(c, SESSION_COOKIE);
+  const cookie = centralToken(c);
   return cookie ? validateSession(db, cookie) : null;
+}
+
+export async function revokeBrowserSession(c: Ctx, db: DB) {
+  const token = centralToken(c);
+  const legacy = legacyToken(c);
+  if (token) await revokeSession(db, token);
+  if (legacy) await revokeLegacySession(db, legacy);
+}
+
+// Replacing the cookie alone would leave apps on this browser signed into the previous account.
+// Wait until authentication succeeds so a failed sign-in cannot sign anyone out.
+export async function replaceBrowserSession(c: Ctx, db: DB, session: IssuedSession) {
+  await revokeBrowserSession(c, db);
+  setSessionCookie(c, session);
 }
 
 const clientIp = (c: Ctx): string => c.req.header('cf-connecting-ip') ?? 'local';
@@ -77,6 +98,9 @@ export function link(env: Env, path: string, token: string, returnTo?: string): 
   const href = `${env.APP_URL ?? ''}${path}?token=${token}`;
   if (!returnTo || !env.APP_URL) return href;
   const target = safeAppRedirect(returnTo, env.APP_URL);
+  const destination = new URL(target);
+  if (destination.origin === new URL(env.APP_URL).origin && destination.pathname === '/authorize')
+    return href;
   if (target === new URL('/account', env.APP_URL).toString()) return href;
   return `${href}&return_to=${encodeURIComponent(target)}`;
 }

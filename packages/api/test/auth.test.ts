@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import app from '../src/index.js';
 import { createDb } from '../src/db/client.js';
 import {
+  appSessions,
   authTokens,
   credentials,
   securityEvents,
@@ -14,7 +15,8 @@ import {
 import { issueToken } from '../src/auth/verification.js';
 import { replacePassword } from '../src/auth/passwordUpdate.js';
 import { hashPassword } from '../src/auth/password.js';
-import { hashToken } from '../src/auth/token.js';
+import { generateToken, hashToken } from '../src/auth/token.js';
+import { reauthAgeMs } from '../src/auth/stepUp.js';
 import { createSession } from '../src/auth/session.js';
 import type { Env } from '../src/env.js';
 
@@ -41,13 +43,11 @@ async function get(path: string, cookie?: string): Promise<Response> {
   return SELF.fetch(`${BASE}${path}`, cookie ? { headers: { cookie } } : undefined);
 }
 
-/** Pull the `platform_session=<token>` pair from a response's Set-Cookie(s),
- *  ignoring the empty clearing cookie. */
-function sessionCookie(res: Response): string | null {
-  const cookies = res.headers.getSetCookie();
-  for (const c of cookies) {
-    const m = /(?:^|;\s*)(platform_session=([^;]*))/.exec(c);
-    if (m?.[1] && m[2]) return m[1];
+/** Ignore expired clearing cookies. */
+function sessionCookie(res: Response, name = '__Host-accounts'): string | null {
+  for (const cookie of res.headers.getSetCookie()) {
+    const pair = cookie.split(';')[0]!;
+    if (pair.startsWith(name + '=') && pair.length > name.length + 1) return pair;
   }
   return null;
 }
@@ -124,7 +124,7 @@ describe('login and session', () => {
     const cookie = sessionCookie(res);
     expect(cookie).toBeTruthy();
 
-    const me = await get('/auth/me', cookie!);
+    const me = await get('/auth/central/me', cookie!);
     expect(me.status).toBe(200);
     expect(((await me.json()) as { user: { email: string } }).user.email).toBe(email);
   });
@@ -136,15 +136,137 @@ describe('login and session', () => {
   });
 
   it('rejects /me without a session', async () => {
-    expect((await get('/auth/me')).status).toBe(401);
+    expect((await get('/auth/central/me')).status).toBe(401);
   });
 
   it('logout revokes the session', async () => {
     const { cookie } = await register();
-    expect((await get('/auth/me', cookie)).status).toBe(200);
+    expect((await get('/auth/central/me', cookie)).status).toBe(200);
     const out = await post('/auth/logout', {}, cookie);
     expect(out.status).toBe(200);
-    expect((await get('/auth/me', cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', cookie)).status).toBe(401);
+  });
+});
+
+describe('Accounts and legacy sessions', () => {
+  it('issues independent credentials and limits each one to its own routes', async () => {
+    const email = freshEmail();
+    const res = await post('/auth/register', {
+      email,
+      password: 'correct horse battery',
+      displayName: 'Test',
+    });
+    expect(res.status).toBe(201);
+    const central = sessionCookie(res)!;
+    const legacy = sessionCookie(res, 'platform_session')!;
+    expect(central).toBeTruthy();
+    expect(legacy).toBeTruthy();
+    const token = legacy.split('=')[1]!;
+    expect(token).not.toEqual(central.split('=')[1]);
+
+    const both = central + '; ' + legacy;
+    const old = await get('/auth/me', both);
+    expect(old.status).toBe(200);
+    expect(old.headers.get('cache-control')).toContain('no-store');
+    expect(await old.json()).toEqual({
+      user: { id: expect.any(String), email, emailVerified: false, displayName: 'Test' },
+    });
+    expect((await get('/auth/me', central)).status).toBe(401);
+    expect((await get('/auth/me', legacy + '; ' + legacy)).status).toBe(401);
+    expect((await get('/auth/central/me', both)).status).toBe(200);
+    expect((await get('/auth/central/me', central + '; ' + central)).status).toBe(401);
+    for (const cookie of [
+      legacy,
+      '__Host-accounts=' + token,
+      central.replace('__Host-accounts=', 'accounts_local='),
+    ]) {
+      expect((await get('/auth/central/me', cookie)).status).toBe(401);
+      expect((await get('/auth/export', cookie)).status).toBe(401);
+      expect((await post('/auth/update-profile', { displayName: 'Changed' }, cookie)).status).toBe(
+        401,
+      );
+    }
+    expect((await post('/auth/logout', {}, both)).status).toBe(200);
+    expect((await get('/auth/me', legacy)).status).toBe(401);
+    expect((await get('/auth/central/me', central)).status).toBe(401);
+  });
+
+  it('does not clear the browser on ambiguous logout and accepts an already revoked token', async () => {
+    const { cookie } = await register();
+    for (const header of [
+      cookie + '; ' + cookie,
+      cookie + ', ' + cookie,
+      '__Host-accounts=broken',
+    ]) {
+      const refused = await post('/auth/logout', {}, header);
+      expect(refused.status).toBe(400);
+      expect(refused.headers.getSetCookie()).toEqual([]);
+    }
+    expect((await get('/auth/central/me', cookie)).status).toBe(200);
+    expect((await post('/auth/logout', {}, cookie)).status).toBe(200);
+    expect((await post('/auth/logout', {}, cookie)).status).toBe(200);
+  });
+
+  it('accepts pre-migration tokens only for legacy identity and sign-out, even with recent proof', async () => {
+    const { id } = await register();
+    const raw = generateToken();
+    await db()
+      .insert(sessions)
+      .values({
+        id: await hashToken(raw),
+        userId: id,
+        expiresAt: new Date(Date.now() + 60_000),
+        reauthAt: new Date(),
+        proofMethod: 'password',
+        userVerified: true,
+      });
+    const legacy = 'platform_session=' + raw;
+    const renamed = '__Host-accounts=' + raw;
+    expect((await get('/auth/me', legacy)).status).toBe(200);
+    expect((await get('/auth/central/me', renamed)).status).toBe(401);
+    expect((await get('/auth/export', renamed)).status).toBe(401);
+    expect(await reauthAgeMs(db(), raw)).toBeNull();
+    expect((await post('/auth/logout', {}, legacy)).status).toBe(200);
+    expect((await get('/auth/me', legacy)).status).toBe(401);
+  });
+
+  it('revokes the previous browser and its apps on a successful switch only', async () => {
+    const previous = await register();
+    const next = await register();
+    const child = await hashToken(generateToken());
+    await db()
+      .insert(appSessions)
+      .values({
+        id: child,
+        challenge: generateToken(),
+        parentId: await hashToken(previous.cookie.split('=')[1]!),
+        clientId: 'worth',
+        expiresAt: new Date(Date.now() + 60_000),
+      });
+    const active = () => db().select().from(appSessions).where(eq(appSessions.id, child)).get();
+    const login = (password: string) =>
+      post('/auth/login', { email: next.email, password }, previous.cookie);
+    expect((await login('wrong password')).status).toBe(401);
+    expect(await active()).toBeTruthy();
+    const switched = await login(next.password);
+    expect(switched.status).toBe(200);
+    expect(await active()).toBeUndefined();
+    expect((await get('/auth/central/me', previous.cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', next.cookie)).status).toBe(200);
+    expect(await (await get('/auth/central/me', sessionCookie(switched)!)).json()).toMatchObject({
+      user: { id: next.id },
+    });
+  });
+
+  it('allows a legacy token to sign itself out without revoking its central session', async () => {
+    const { id } = await register();
+    const session = await createSession(db(), id);
+    const legacy = 'platform_session=' + session.legacyToken;
+    const central = '__Host-accounts=' + session.token;
+    expect((await get('/auth/me', legacy)).status).toBe(200);
+    expect((await post('/auth/logout', {}, legacy)).status).toBe(200);
+    expect((await get('/auth/me', legacy)).status).toBe(401);
+    expect((await get('/auth/central/me', central)).status).toBe(200);
   });
 });
 
@@ -155,8 +277,8 @@ describe('caching', () => {
     const { cookie } = await register();
 
     for (const [label, res] of [
-      ['signed in', await get('/auth/me', cookie!)],
-      ['signed out', await get('/auth/me')],
+      ['signed in', await get('/auth/central/me', cookie!)],
+      ['signed out', await get('/auth/central/me')],
     ] as const) {
       const cc = res.headers.get('cache-control') ?? '';
       expect(cc, `${label}: ${cc || '(no header)'}`).toContain('no-store');
@@ -165,7 +287,7 @@ describe('caching', () => {
 
   it('applies it to every auth route, not just the one that broke', async () => {
     // Anything under /auth depends on who is asking, so none of it is cacheable.
-    for (const path of ['/auth/me', '/auth/sessions', '/auth/export']) {
+    for (const path of ['/auth/me', '/auth/central/me', '/auth/sessions', '/auth/export']) {
       const cc = (await get(path)).headers.get('cache-control') ?? '';
       expect(cc, `${path}: ${cc || '(no header)'}`).toContain('no-store');
     }
@@ -181,7 +303,7 @@ describe('profile', () => {
       'Renamed',
     );
 
-    const me = await get('/auth/me', cookie);
+    const me = await get('/auth/central/me', cookie);
     expect(((await me.json()) as { user: { displayName: string } }).user.displayName).toBe(
       'Renamed',
     );
@@ -228,7 +350,7 @@ describe('email verification tokens', () => {
 
     const res = await post('/auth/verify-email', { token });
     expect(res.status).toBe(200);
-    const me = await get('/auth/me', cookie);
+    const me = await get('/auth/central/me', cookie);
     expect(((await me.json()) as { user: { emailVerified: boolean } }).user.emailVerified).toBe(
       true,
     );
@@ -251,7 +373,7 @@ describe('password reset tokens', () => {
     expect((await post('/auth/login', { email, password: 'brand-new-password' })).status).toBe(200);
 
     // Reset revokes every existing session.
-    expect((await get('/auth/me', cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', cookie)).status).toBe(401);
 
     // Token is single-use.
     expect(
@@ -296,8 +418,8 @@ describe('change password (logged in)', () => {
     expect(newCookie).toBeTruthy();
 
     // Old session is revoked; the freshly issued one keeps this device signed in.
-    expect((await get('/auth/me', cookie)).status).toBe(401);
-    expect((await get('/auth/me', newCookie!)).status).toBe(200);
+    expect((await get('/auth/central/me', cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', newCookie!)).status).toBe(200);
 
     // New password logs in; the old one no longer does.
     expect((await post('/auth/login', { email, password })).status).toBe(401);
@@ -363,7 +485,7 @@ async function registerGoogle(): Promise<{ id: string; email: string; cookie: st
       emailVerified: true,
     });
   const { token } = await createSession(db(), id);
-  return { id, email, cookie: `platform_session=${token}` };
+  return { id, email, cookie: `__Host-accounts=${token}` };
 }
 
 /** A GET that does not follow redirects, so the 302 + Set-Cookie can be inspected. */
@@ -421,8 +543,8 @@ describe('active sessions', () => {
     ).toBe(true);
 
     expect((await post('/auth/sessions/revoke-others', {}, cookie)).status).toBe(200);
-    expect((await get('/auth/me', cookie)).status).toBe(200); // current kept
-    expect((await get('/auth/me', second!)).status).toBe(401); // other revoked
+    expect((await get('/auth/central/me', cookie)).status).toBe(200); // current kept
+    expect((await get('/auth/central/me', second!)).status).toBe(401); // other revoked
   });
 
   it('revokes only the caller-owned session (no cross-user revoke)', async () => {
@@ -434,7 +556,7 @@ describe('active sessions', () => {
     const bId = bList.sessions[0]!.id;
     // A tries to revoke B's session — scoped to A's own rows, so B stays signed in.
     expect((await post('/auth/sessions/revoke', { id: bId }, a.cookie)).status).toBe(200);
-    expect((await get('/auth/me', b.cookie)).status).toBe(200);
+    expect((await get('/auth/central/me', b.cookie)).status).toBe(200);
   });
 
   it('renames only a caller-owned session and records the activity', async () => {
@@ -745,8 +867,8 @@ describe('delete account', () => {
         preserved[index],
       );
     }
-    expect((await get('/auth/export', `platform_session=${tokens[0]}`)).status).toBe(401);
-    expect((await get('/auth/me', `platform_session=${tokens[1]}`)).status).toBe(200);
+    expect((await get('/auth/export', `__Host-accounts=${tokens[0]}`)).status).toBe(401);
+    expect((await get('/auth/central/me', `__Host-accounts=${tokens[1]}`)).status).toBe(200);
     const recreated = await post('/auth/register', {
       email: owner.email,
       password: owner.password,
@@ -761,7 +883,7 @@ describe('delete account', () => {
       (await post('/auth/delete-account', { password: 'wrong-password' }, cookie)).status,
     ).toBe(400);
     expect((await post('/auth/delete-account', { password }, cookie)).status).toBe(200);
-    expect((await get('/auth/me', cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', cookie)).status).toBe(401);
     expect((await post('/auth/login', { email, password })).status).toBe(401);
   });
 
@@ -771,7 +893,7 @@ describe('delete account', () => {
       (await post('/auth/delete-account', { confirm: 'nope@wrong.dev' }, g.cookie)).status,
     ).toBe(400);
     expect((await post('/auth/delete-account', { confirm: g.email }, g.cookie)).status).toBe(200);
-    expect((await get('/auth/me', g.cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', g.cookie)).status).toBe(401);
   });
 
   it('requires authentication', async () => {
@@ -865,14 +987,14 @@ describe('step-up re-authentication', () => {
     const { email, password } = await register();
     const cookie = sessionCookie(await post('/auth/login', { email, password }))!;
     // No reauth call: signing in was the proof, so a sensitive action works immediately.
-    const me = await get('/auth/me', cookie);
+    const me = await get('/auth/central/me', cookie);
     expect(((await me.json()) as { sudoUntil: string | null }).sudoUntil).toBeTruthy();
   });
 
   it('reports the window as lapsed on an old session', async () => {
     const { cookie } = await register();
     await makeStale(cookie);
-    const me = await get('/auth/me', cookie);
+    const me = await get('/auth/central/me', cookie);
     expect(((await me.json()) as { sudoUntil: string | null }).sudoUntil).toBeNull();
   });
 
@@ -898,8 +1020,8 @@ describe('session hygiene on credential changes', () => {
   it('signs other devices out when a password is added', async () => {
     const g = await registerGoogle();
     const other = (await createSession(db(), g.id)).token;
-    const otherCookie = `platform_session=${other}`;
-    expect((await get('/auth/me', otherCookie)).status).toBe(200);
+    const otherCookie = `__Host-accounts=${other}`;
+    expect((await get('/auth/central/me', otherCookie)).status).toBe(200);
 
     const added = await post(
       '/auth/set-password',
@@ -909,8 +1031,8 @@ describe('session hygiene on credential changes', () => {
     expect(added.status).toBe(200);
 
     // The other device is gone, and the device that made the change is still signed in.
-    expect((await get('/auth/me', otherCookie)).status).toBe(401);
-    expect((await get('/auth/me', sessionCookie(added)!)).status).toBe(200);
+    expect((await get('/auth/central/me', otherCookie)).status).toBe(401);
+    expect((await get('/auth/central/me', sessionCookie(added)!)).status).toBe(200);
   });
 
   it('signs other devices out when Google is unlinked', async () => {
@@ -918,13 +1040,13 @@ describe('session hygiene on credential changes', () => {
     const rotated = sessionCookie(
       await post('/auth/set-password', { newPassword: 'a-real-password-now' }, g.cookie),
     )!;
-    const otherCookie = `platform_session=${(await createSession(db(), g.id)).token}`;
-    expect((await get('/auth/me', otherCookie)).status).toBe(200);
+    const otherCookie = `__Host-accounts=${(await createSession(db(), g.id)).token}`;
+    expect((await get('/auth/central/me', otherCookie)).status).toBe(200);
 
     const unlinked = await post('/auth/disconnect-google', {}, rotated);
     expect(unlinked.status).toBe(200);
-    expect((await get('/auth/me', otherCookie)).status).toBe(401);
-    const current = await get('/auth/me', sessionCookie(unlinked)!);
+    expect((await get('/auth/central/me', otherCookie)).status).toBe(401);
+    const current = await get('/auth/central/me', sessionCookie(unlinked)!);
     expect(current.status).toBe(200);
     expect(await current.json()).toMatchObject({ sudoUntil: null });
   });
@@ -953,12 +1075,12 @@ describe('session hygiene on credential changes', () => {
  * ask again and the rest keeps working.
  */
 describe('surviving a schema that is behind the code', () => {
-  it('still answers /auth/me when the freshness column is missing', async () => {
+  it('still answers /auth/central/me when the freshness column is missing', async () => {
     const { cookie } = await register();
     // Exactly what production looked like: the code expects the column, the table does not have it.
     await env.DB.prepare('ALTER TABLE sessions DROP COLUMN reauth_at').run();
     try {
-      const res = await get('/auth/me', cookie);
+      const res = await get('/auth/central/me', cookie);
       expect(res.status).toBe(200);
       const body = (await res.json()) as { user: { email: string }; sudoUntil: string | null };
       expect(body.user.email).toBeTruthy();
@@ -1248,11 +1370,11 @@ describe('credential transition safeguards', () => {
     const after = await db().select().from(users).where(eq(users.id, me.id)).get();
     expect(after?.passwordHash).toBe(before?.passwordHash);
     expect(after?.emailVerified).toBe(before?.emailVerified);
-    expect((await get('/auth/me', me.cookie)).status).toBe(200);
+    expect((await get('/auth/central/me', me.cookie)).status).toBe(200);
     expect(
       (await post('/auth/reset-password', { token, newPassword: 'new words for retry' })).status,
     ).toBe(200);
-    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', me.cookie)).status).toBe(401);
   });
 
   it('uses a mailbox grant to add the first password and preserves the Google identity', async () => {
@@ -1260,7 +1382,7 @@ describe('credential transition safeguards', () => {
     const token = await issueToken(db(), me.id, 'reset');
     const password = 'first replacement phrase';
     expect((await post('/auth/reset-password', { token, newPassword: password })).status).toBe(200);
-    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', me.cookie)).status).toBe(401);
     const login = await post('/auth/login', { email: me.email, password });
     expect(login.status).toBe(200);
     expect(await login.json()).toMatchObject({
@@ -1295,7 +1417,7 @@ describe('credential transition safeguards', () => {
       ),
     );
     expect(updates.map((x) => x.status).sort()).toEqual([200, 400]);
-    expect((await get('/auth/me', me.cookie)).status).toBe(401);
+    expect((await get('/auth/central/me', me.cookie)).status).toBe(401);
     expect(
       await db().select().from(authTokens).where(eq(authTokens.purpose, 'reset')),
     ).toHaveLength(0);
@@ -1312,7 +1434,7 @@ describe('credential transition safeguards', () => {
     expect(
       (await post('/auth/reset-password', { token, newPassword: 'outdated link phrase' })).status,
     ).toBe(400);
-    expect((await get('/auth/me', sessionCookie(change)!)).status).toBe(200);
+    expect((await get('/auth/central/me', sessionCookie(change)!)).status).toBe(200);
   });
   it('enforces the same password policy on new credentials without spending recovery links', async () => {
     const me = await register();

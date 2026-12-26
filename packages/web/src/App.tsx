@@ -2,6 +2,7 @@ import { usePageAnalytics } from './usePageAnalytics.js';
 import { pageForPath } from '../../../analytics/schema.js';
 import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react';
 import { Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { AuthorizePage } from './pages/AuthorizePage';
 import { LoginPage } from './pages/LoginPage';
 import { SignupPage } from './pages/SignupPage';
 import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
@@ -41,13 +42,14 @@ export function App(): ReactNode {
   }, [pathname, hash]);
   useEffect(() => {
     const titles: Record<string, string> = {
+      '/authorize': 'Confirm sign-in',
       '/login': 'Sign in',
       '/signup': 'Create account',
       '/forgot-password': 'Reset password',
       '/reset-password': 'Choose a new password',
       '/verify-email': 'Verify email',
       '/account': 'Your account',
-      '/logout': 'Signing out',
+      '/logout': 'Sign out',
       '/privacy': 'Privacy',
       '/terms': 'Terms',
     };
@@ -55,6 +57,7 @@ export function App(): ReactNode {
   }, [pathname]);
   return (
     <Routes>
+      <Route path="/authorize" element={<AuthorizePage />} />
       <Route path="/login" element={<LoginPage />} />
       <Route path="/signup" element={<SignupPage />} />
       <Route path="/forgot-password" element={<ForgotPasswordPage />} />

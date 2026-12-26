@@ -111,7 +111,9 @@ test('account navigation preserves drafts, browser history, and the selected sec
     hasPassword: true,
     hasGoogle: true,
   };
-  await page.route('**/auth/me', (route) => route.fulfill({ json: { user, sudoUntil: null } }));
+  await page.route('**/auth/central/me', (route) =>
+    route.fulfill({ json: { user, sudoUntil: null } }),
+  );
   await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: [] } }));
   await page.route('**/auth/passkeys', (route) => route.fulfill({ json: { passkeys: [] } }));
   await page.goto('/account');
@@ -153,7 +155,9 @@ test('account callbacks and legacy links reveal their feedback and confirmation 
     hasPassword: true,
     hasGoogle: false,
   };
-  await page.route('**/auth/me', (route) => route.fulfill({ json: { user, sudoUntil: null } }));
+  await page.route('**/auth/central/me', (route) =>
+    route.fulfill({ json: { user, sudoUntil: null } }),
+  );
   await page.route('**/auth/sessions', (route) => route.fulfill({ json: { sessions: [] } }));
   await page.route('**/auth/passkeys', (route) => route.fulfill({ json: { passkeys: [] } }));
   const navigation = page.getByRole('navigation', { name: 'Account sections' });

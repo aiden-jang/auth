@@ -42,21 +42,20 @@ test('/auth/me answers with the fields every app reads', async ({ request }) => 
   const body = (await res.json()) as { user: Record<string, unknown> };
 
   // The four the published client declares on AuthUser. Renaming any one breaks every app.
-  expect(body.user).toMatchObject({
+  expect(body.user).toEqual({
     id: expect.any(String),
     email,
     displayName: 'Contract Person',
     emailVerified: false,
   });
 
-  // The account page needs these two; other apps ignore them. Here so dropping one is a decision.
-  expect(body.user).toMatchObject({
+  expect(Object.keys(body)).toEqual(['user']);
+  const central = await request.get(AUTH + '/auth/central/me');
+  expect((await central.json()).user).toMatchObject({
+    id: body.user.id,
     hasPassword: expect.any(Boolean),
     hasGoogle: expect.any(Boolean),
   });
-
-  // The envelope matters as much as the fields: the client reads `data.user`, not the root.
-  expect(Object.keys(body)).toContain('user');
 });
 
 /*
